@@ -42,6 +42,8 @@ def _meta(prompt_name: str) -> Meta:
 
 
 class MockProvider:
+    name = "mock"
+
     def extract(self, text: str, doc_type: str):
         fields = {}
         for name in EXTRACTION_MODEL[doc_type].model_fields["fields"].annotation.model_fields:
