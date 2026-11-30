@@ -40,3 +40,38 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - run: uv run pytest -q
+
+  # The scaling design, checked on every push: the real images, Postgres, the AI service (mock), the API with
+  # NO built-in worker, and 2 separate workers. Then every sample scenario and a 20-application burst.
+  stack:
+    name: Full stack in Docker (2 workers), scenarios and burst
+    needs: [web-and-api, ai-service]
+    runs-on: ubuntu-latest
+    env:
+      # Throwaway values for this CI run only; nothing real.
+      AI_PROVIDER: mock
+      AI_INTERNAL_TOKEN: ci-internal-token
+      JWT_SECRET: ci-only-jwt-secret-at-least-32-characters
+      SEED_REVIEWER_PASSWORD: ci-reviewer-pass
+      SEED_ADMIN_PASSWORD: ci-admin-pass
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build and start the stack
+        run: docker compose --profile full up -d --build --scale worker=2 --wait
+      - name: Wait for the API
+        run: for i in $(seq 1 60); do curl -sf localhost:4000/api/health && exit 0; sleep 1; done; exit 1
+      - name: Every sample scenario end to end
+        run: npm run smoke -w @onboard/api
+      - name: 20 applications at once, shared by the workers
+        run: npm run burst -w @onboard/api
+        env:
+          BURST_COUNT: 20
+          DATABASE_URL: postgres://onboard:onboard-local-dev@localhost:5433/onboardcheck
+      - name: Logs (on failure)
+        if: failure()
+        run: docker compose --profile full logs --tail 80
