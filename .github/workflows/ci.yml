@@ -65,6 +65,8 @@ jobs:
         run: docker compose --profile full up -d --build --scale worker=2 --wait
       - name: Wait for the API
         run: for i in $(seq 1 60); do curl -sf localhost:4000/api/health && exit 0; sleep 1; done; exit 1
+      - name: The same image serves the web app (as in production)
+        run: curl -sf localhost:4000/review | grep -q 'id="root"'
       - name: Every sample scenario end to end
         run: npm run smoke -w @onboard/api
       - name: 20 applications at once, shared by the workers

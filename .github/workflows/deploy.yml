@@ -1,0 +1,57 @@
+name: Deploy
+
+# Runs when CI finishes on main, and deploys only if CI passed: a red build never reaches the demo.
+# It deploys the exact commit CI tested, AI service first, then the API (which serves the web app).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Deploy to Render
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    env:
+      # Each service's deploy hook URL (Render → service → Settings → Deploy Hook). Stored as GitHub secrets.
+      HOOK_AI: ${{ secrets.RENDER_DEPLOY_HOOK_AI }}
+      HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      DEMO_URL: ${{ vars.DEMO_URL }}
+    steps:
+      - name: Check the deploy hooks are configured
+        id: hooks
+        run: |
+          if [ -z "$HOOK_AI" ] || [ -z "$HOOK_API" ]; then
+            echo "::notice::Render deploy hooks are not set yet (secrets RENDER_DEPLOY_HOOK_AI and RENDER_DEPLOY_HOOK_API). Skipping the deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy the AI service, then the API (commit ${{ github.event.workflow_run.head_sha }})
+        if: steps.hooks.outputs.ready == 'true'
+        run: |
+          for hook in "$HOOK_AI" "$HOOK_API"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${hook}&ref=${SHA}")
+            echo "Render answered HTTP $code"
+            [ "$code" -ge 200 ] && [ "$code" -lt 300 ] || exit 1
+          done
+
+      - name: Check the demo answers (optional; needs the DEMO_URL repository variable)
+        if: steps.hooks.outputs.ready == 'true' && env.DEMO_URL != ''
+        run: |
+          # Free services can take a few minutes to build and start.
+          for i in $(seq 1 60); do
+            curl -sf "$DEMO_URL/api/health" && echo && exit 0
+            sleep 10
+          done
+          echo "::error::$DEMO_URL did not answer within 10 minutes"; exit 1

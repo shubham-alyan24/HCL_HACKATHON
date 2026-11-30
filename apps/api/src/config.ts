@@ -25,6 +25,8 @@ const schema = z.object({
   SAMPLES_DIR: z.string().default(`${REPO_ROOT}samples`),
   SEED_REVIEWER_PASSWORD: z.string().default(''),
   SEED_ADMIN_PASSWORD: z.string().default(''),
+  // Production image only: the folder with the built web app, which the API then serves (one origin, no CORS).
+  WEB_DIST_DIR: z.string().default(''),
 });
 
 export interface Config {
@@ -41,6 +43,7 @@ export interface Config {
   demoMode: boolean;
   samplesDir: string;
   seed: { reviewerPassword: string; adminPassword: string };
+  webDistDir: string | null;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -69,6 +72,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     demoMode: e.DEMO_MODE === 'true',
     samplesDir: e.SAMPLES_DIR,
     seed: { reviewerPassword: e.SEED_REVIEWER_PASSWORD, adminPassword: e.SEED_ADMIN_PASSWORD },
+    webDistDir: e.WEB_DIST_DIR || null,
   };
 }
 

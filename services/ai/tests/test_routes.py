@@ -32,7 +32,7 @@ def test_extract_h_certificate(client):
         "trade_name": {"value": "SHARMA ELECTRICALS", "confidence": 0.95},
         "state": {"value": "Karnataka", "confidence": 0.95},
     }
-    assert body["meta"] == {"model": "mock", "prompt_version": 1, "latency_ms": 0, "input_tokens": 0, "output_tokens": 0}
+    assert body["meta"] == {"model": "mock", "prompt_version": load_prompt("extract").version, "latency_ms": 0, "input_tokens": 0, "output_tokens": 0}
 
 
 def test_extract_h_bank_proof(client):
@@ -101,7 +101,7 @@ def test_judge_e1_same_entity(client):
     body = res.json()
     assert res.status_code == 200
     assert body["verdict"] == "same_entity" and body["confidence"] >= 0.8
-    assert body["meta"]["prompt_version"] == 1
+    assert body["meta"]["prompt_version"] == load_prompt("judge_name").version
 
 
 @pytest.mark.parametrize("name_a", ["Sunrise Traders Private Limited", "Sunrise Traders"])
@@ -173,7 +173,7 @@ def test_null_value_forces_zero_confidence():
 @pytest.mark.parametrize("name", ["extract", "judge_name", "draft_message"])
 def test_prompts_load_with_version_and_document_wrapper(name):
     prompt = load_prompt(name)
-    assert prompt.version == 1
+    assert prompt.version >= 2  # v2: the output shape is sent to the model
     assert "UNTRUSTED" in prompt.system
     assert "<document>" in prompt.user_template
 

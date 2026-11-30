@@ -6,6 +6,7 @@ import groq
 import httpx
 import pytest
 
+from app.prompts import load_prompt
 from app.config import Settings, get_settings
 from app.main import app
 from app.providers import get_provider
@@ -51,7 +52,7 @@ def test_valid_reply_uses_temperature_0_json_and_prompt_version():
     assert call["model"] == "openai/gpt-oss-120b"
     assert 0 < call["timeout"] <= 20
     assert "<document>" in call["messages"][1]["content"]
-    assert meta.prompt_version == 1 and meta.input_tokens == 100 and meta.output_tokens == 20
+    assert meta.prompt_version == load_prompt("judge_name").version and meta.input_tokens == 100 and meta.output_tokens == 20
 
 
 def test_invalid_json_is_retried_once():

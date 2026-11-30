@@ -1,8 +1,8 @@
 # Interface contracts (Stage 3)
 
 > These are the exact interfaces between the parts built in parallel. **Change one only by agreement**, and update this file in the same commit.
-> - Shubham builds the Express API, the web app and `packages/rules`.
-> - Amarjeet builds `services/ai`, `samples/` and `eval/`.
+> - Shubham builds the Express API, `packages/rules`, the database, queue and workers, and delivery.
+> - Amarjeet builds `services/ai`, `samples/`, `eval/` and, from the screens task onward, the web app (`apps/web`).
 
 ## 1. AI service HTTP API (FastAPI)
 
@@ -138,10 +138,126 @@ The mock must make **every sample scenario behave as expected without a key**, s
 
 E5 (AI unavailable) reuses `H` with the AI switched off. It needs no new files.
 
-## 3. Ownership (so we never edit the same file)
+## 3. Web app ↔ API (Stage 3, screens)
+
+The web app talks **only** to the Express API, on the same origin (`/api/...`; Vite proxies it to `:4000` in development). The session is an **httpOnly cookie**, so the browser sends it automatically (the `fetch` default, `credentials: 'same-origin'`) and JavaScript can never read it. **Never store tokens or form data in `localStorage`.**
+
+**Errors** always look like `{"error": {"code": "...", "message": "...", "details"?: ...}}`. Show `message` to the user: it is written in plain English. For `400 invalid_input`, `details` is `[{path, message}]` (`path` is a form field name), so show it next to that field.
+
+### 3.1 Login (public)
+
+| Call | Body | Success | Errors |
+|---|---|---|---|
+| `POST /api/auth/signup` | `{email, password}` (password ≥ 8) | `201 {user}` and logged in | `409 email_taken`, `400` |
+| `POST /api/auth/login` | `{email, password}` | `200 {user}` | `401 invalid_credentials` (same for unknown email and wrong password) |
+| `POST /api/auth/logout` | — | `204` | — |
+| `GET /api/auth/me` | — | `200 {user}` | `401` when logged out: send the user to `/login` |
+
+`user` is `{id, email, role}`, and `role` is `merchant`, `reviewer` or `admin`. Only merchants can sign up. The staff accounts are `reviewer@payvora.example` and `admin@payvora.example`, with passwords from each person's local `.env`. **Any call can return `401`** (the session expires after 8 h) or `403` (wrong role). Handle both in one place.
+
+### 3.2 Merchant
+
+**`POST /api/applications`** takes `multipart/form-data` with:
+
+- `form`: the form as a **JSON string**, with the `MerchantForm` fields from `packages/rules/src/types.ts`: `legalName`, `tradeName` (optional), `entityType` (`sole_proprietor` | `partnership` | `company`), `addressLine`, `city`, `state`, `pinCode`, `contactName`, `contactEmail`, `gstin`, `pan`, `bankAccountHolder`, `bankAccountNumber`, `ifsc`;
+- `tax_certificate` and `bank_proof`: PDF files, each ≤ 5 MB.
+
+It returns `202 {runId}` **at once**; the checks run in the background. Errors: `400` (with field details), `409 still_checking` (the previous application is still being checked), `413 file_too_large`, `422` (not a PDF). Missing fields or documents are **not** errors: the run explains them in its checklist.
+
+**Resubmission:** use the same call. A document that isn't uploaded again is **carried over** from the previous run, so "Fix and resubmit" can send only the corrected file.
+
+**`GET /api/applications`** returns `{runs: [{id, runNumber, state, headline, startedAt}]}`, newest first.
+
+**`GET /api/runs/:id`** returns the merchant's own run (another merchant's run gives `404`):
+
+```json
+{
+  "id": "…", "runNumber": 1, "state": "action_needed",
+  "headline": "Action needed: please fix the items below and resubmit.",
+  "actionItems": [{"id": "in.gstin.format", "text": "Please check your GSTIN. It should be 15 characters, for example 29ABCDE1234F1Z5."}],
+  "message": {"subject": "…", "body": "…", "sentAt": "2026-11-30T12:00:00.000Z"},
+  "canResubmit": true,
+  "form": {"legalName": "…", "...": "the merchant's own submitted values, to prefill Fix and resubmit"},
+  "documents": [{"id": "…", "docType": "bank_proof", "filename": "bank-proof.pdf"}],
+  "startedAt": "…", "finishedAt": null
+}
+```
+
+| `state` | Show | Poll? |
+|---|---|---|
+| `checking` | "Checking your application…" | **Yes, every 1 s** until it changes |
+| `approved` | Success: the account is active | No |
+| `confirming` | "Almost there: a reviewer is confirming your details" | Every 5 s |
+| `action_needed` | The `actionItems` checklist and/or the sent `message`, plus **Fix and resubmit** | No |
+| `under_review` | "Under review: we'll message you shortly" | Every 5 s |
+| `rejected` | The headline and the sent `message` | No |
+
+**Always show `headline` as given.** The merchant view never contains risk levels or fraud signals. The API strips them, and **the screen must not try to infer them**. `message` is `null` until a reviewer sends one. `GET /api/documents/:id/file` returns the PDF (open it in a new tab).
+
+### 3.3 Samples (demo mode; any logged-in user)
+
+| Call | Returns |
+|---|---|
+| `GET /api/samples` | `{scenarios: [{key, title, expected, hasFollowup}]}`; `[]` when demo mode is off, so hide the button then |
+| `GET /api/samples/:key` | `{key, title, form, documents: [{docType, url}], followupDocuments: [{docType, url}]}` |
+| `GET` each `url` | The PDF |
+
+**Load sample** means: fetch the sample, fill the form with `form`, fetch each document `url` as a Blob, and attach it as that `docType`'s file (`new File([blob], docType + '.pdf', {type: 'application/pdf'})`). For E2, **Fix and resubmit** can attach `followupDocuments` instead.
+
+### 3.4 Reviewer (role `reviewer` or `admin`)
+
+**`GET /api/review/runs?status=&risk=&needs_confirmation=true`** (every filter optional) returns `{runs: [{id, merchantId, merchantName, runNumber, status, risk, aiAssisted, awaitingConfirmation, overridden, startedAt}]}`. `status` is `running` | `APPROVED` | `PENDING` | `REJECTED` | `error`, after any override.
+
+**`GET /api/review/stats`** returns `{runs, approved, pending, rejected, straightThrough, awaitingConfirmation, firstTimeRight, queue: {queued, running, failed}}`. `firstTimeRight` is between 0 and 1. `queue` is the live job queue.
+
+**`GET /api/runs/:id`** (reviewer view):
+
+```json
+{
+  "id": "…", "runNumber": 1,
+  "status": "PENDING", "effectiveStatus": "PENDING", "risk": "HIGH",
+  "summary": "…", "aiAssisted": false, "needsConfirmation": false, "confirmedAt": null,
+  "override": null, "hasFraudSignal": true,
+  "actionItems": [{"id": "…", "text": "…"}],
+  "merchant": {"id": "…", "legalName": "…", "tradeName": null, "entityType": "sole_proprietor", "state": "Karnataka", "activatedAt": null},
+  "form": {"...": "submitted values; PAN, GSTIN and account number already masked"},
+  "steps": [{"stage": "intake", "seq": 1, "status": "pass", "checks": [], "startedAt": "…", "finishedAt": "…"}],
+  "documents": [{"id": "…", "docType": "tax_certificate", "filename": "…", "isScanned": false, "hiddenTextFound": false,
+                 "extracted": {"docTypeDetected": "tax_certificate", "hiddenText": {"found": false, "reasons": [], "snippets": []},
+                               "fields": {"gstin": {"value": "29ABCPS****K1ZG", "confidence": 0.95}}}}],
+  "message": {"id": "…", "status": "draft", "source": "ai", "notes": [], "subject": "…", "body": "…", "sentAt": null},
+  "history": [{"id": "…", "runNumber": 1, "status": "PENDING", "startedAt": "…"}],
+  "aiCalls": [{"task": "extract", "model": "openai/gpt-oss-120b", "prompt_version": 1, "latency_ms": 812, "ok": true, "error": null}],
+  "startedAt": "…", "finishedAt": "…"
+}
+```
+
+- **`steps`** are the 8 stages, in order: `intake`, `completeness`, `format`, `document_reading`, `cross_checks`, `name_judgment`, `decision`, `merchant_message`. A step's `status` is `running` | `pass` | `warn` | `fail`. While the run's `status` is `running`, **poll every 1 s**: the steps appear one by one.
+- **Each check** is `{id, label, result, severity, reason, evidence?, merchantAction?, fraudSignal?, aiAssisted?}` (`Check` in `packages/rules/src/types.ts`).
+  - Show `label`, the result (colour **plus** icon **plus** text) and `reason`, and let the reviewer expand `evidence`.
+  - Mark `aiAssisted` checks clearly ("AI-assisted"), and `fraudSignal` checks as a fraud signal.
+- **`status`** is what the rules decided; **`effectiveStatus`** includes any override. Show both when they differ.
+- **`status: "error"`** means the checks failed three times and need a person. Show that plainly.
+
+| Action | Call | Allowed when | Returns | Errors |
+|---|---|---|---|---|
+| Confirm | `POST /api/runs/:id/confirm` | `needsConfirmation`, and not yet confirmed or overridden | The updated reviewer view | `409` |
+| Override | `POST /api/runs/:id/override` with `{status, reason}` | The run has finished; `reason` ≥ 10 characters | The updated reviewer view | `400` (reason), `409` |
+| Edit message | `PUT /api/messages/:id` with `{subject, body}` | `message.status === "draft"` | The updated reviewer view | `409 already_sent` |
+| Send message | `POST /api/messages/:id/send` | Draft | The updated reviewer view | **`422 message_check_failed`**: `details` is a list of problems (for example "promises approval or activation"); show them, and the reviewer must edit first. `409` if someone changed it meanwhile. |
+
+**`GET /api/review/merchants/:id`** returns `{merchant: {...}, runs: [{id, runNumber, status, risk, startedAt}]}`.
+
+### 3.5 Admin (role `admin`)
+
+`GET /api/admin/settings` and `PUT /api/admin/settings` with `{aiEnabled: boolean}`. This is the AI off switch: with AI off, every new run goes to manual review.
+
+## 4. Ownership (so we never edit the same file)
 
 | Path | Owner |
 |---|---|
-| `apps/**`, `packages/**`, `.github/**`, `README.md`, `docs/*` except `docs/ai-design.md` | Shubham |
+| `apps/api/**`, `packages/**`, `.github/**`, Docker files, `README.md`, `docs/*` except `docs/ai-design.md` | Shubham |
+| `apps/web/**` | **Amarjeet** (from the screens task onward) |
 | `services/ai/**`, `samples/**`, `eval/**`, `docs/ai-design.md` | Amarjeet |
+| `package-lock.json` | Whoever adds an npm dependency. During the screens task only Amarjeet adds npm dependencies; Shubham adds none. |
 | `docs/contracts.md` | Both: change only by agreement |
