@@ -8,7 +8,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings, get_settings
 from app.detectors.pdf_text import InvalidPdf, read_pdf
-from app.providers import AIUnavailable, Provider, get_provider
+from app.providers import AIUnavailable, Provider, fallback_name, get_provider
 from app.schemas import (
     FIELDS_BY_DOC_TYPE,
     DraftRequest,
@@ -65,7 +65,7 @@ def _http(_: Request, exc: StarletteHTTPException):
 
 @app.get("/health")
 def health(settings: Settings = Depends(get_settings)) -> dict:
-    return {"ok": True, "service": "ai", "provider": settings.ai_provider}
+    return {"ok": True, "service": "ai", "provider": settings.ai_provider, "fallback": fallback_name(settings)}
 
 
 @app.get("/ping", dependencies=protected)

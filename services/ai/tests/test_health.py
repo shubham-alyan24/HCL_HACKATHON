@@ -17,7 +17,7 @@ def client():
 def test_health_is_public(client):
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {"ok": True, "service": "ai", "provider": "mock"}
+    assert res.json() == {"ok": True, "service": "ai", "provider": "mock", "fallback": None}
 
 
 def test_protected_route_rejects_missing_token(client):
