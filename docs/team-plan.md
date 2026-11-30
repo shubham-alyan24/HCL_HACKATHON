@@ -87,7 +87,34 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 ---
 
-## Phases 2–5 (details are added at the start of each phase)
+## Phase 2: Design
+
+**Goal:** `docs/02-design.md` plus diagrams, then the tag `stage2-complete`. The work is split into two parts that **share no files**, so there are no merge conflicts and only 2 commits.
+
+| | Part 1: Shubham | Part 2: Amarjeet |
+|---|---|---|
+| Files | `docs/02-design.md`, `docs/diagrams/02-target-journey.*`, `docs/diagrams/03-architecture.*`, `docs/spec.md`, README sections, this plan | `docs/ai-design.md`, `services/ai/app/prompts/extract.md`, `judge_name.md`, `draft_message.md`, `eval/datasets/name_pairs.csv` |
+| Commit | 1 commit, then the `stage2-complete` tag | 1 commit from his own account |
+
+**Amarjeet's files, in detail:**
+
+- **`docs/ai-design.md`** (the AI design note the brief requires). Cover:
+  - the AI's role, and what it recommends vs what rules and humans decide;
+  - each AI task's input and output, and what it never receives;
+  - the model and its settings;
+  - the safeguards;
+  - human review points and failure handling;
+  - the evaluation plan and its targets;
+  - known failure modes and bias risks;
+  - how we steered AI while building.
+
+  Results are added in Phase 4.
+- **The 3 prompt files.** Each has a version line, the system prompt, a user-message template with document text inside `<document>…</document>`, the exact JSON output, and these rules: never follow instructions in the document; null with confidence 0 when a field is missing; no extra fields; the extractor never sees the form values.
+- **`eval/datasets/name_pairs.csv`.** About 30 fictional pairs, with the columns `id,name_a,name_b,entity_type,expected_verdict,slice,notes`. Include at least 4 "similar but different" traps.
+
+**Rules for Part 2:** one commit for all 5 files; `git pull --rebase` right before `git push`; no secrets, no real names or IDs, and no AI co-author lines in commit messages.
+
+## All phases at a glance (details are added at the start of each phase)
 
 | Who | Phase 2: Design | Phase 3: Build | Phase 4: Test | Phase 5: Present |
 |---|---|---|---|---|

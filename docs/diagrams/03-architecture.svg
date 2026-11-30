@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760">
+<rect x="0" y="0" width="1600" height="760" fill="#ffffff"/>
+<text x="30" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="start">Architecture</text>
+<text x="30" y="66" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569" text-anchor="start">OnboardCheck · every part can be explained and tested on its own</text>
+<rect x="350" y="100" width="950" height="470" rx="16" fill="#ffffff" stroke="#64748b" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="370" y="128" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#475569" text-anchor="start">Payvora backend (trust boundary)</text>
+<rect x="30" y="220" width="220" height="130" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="140.0" y="262.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">Web app</text>
+<text x="140.0" y="280.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">React + Vite + Tailwind</text>
+<text x="140.0" y="298.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">merchant · reviewer ·</text>
+<text x="140.0" y="316.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">admin screens</text>
+<rect x="400" y="150" width="420" height="300" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="610" y="182" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="middle">Express API (TypeScript)</text>
+<text x="430" y="216" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Login + roles (checked on the server)</text>
+<text x="430" y="240" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• 8-stage pipeline runner</text>
+<text x="430" y="264" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Decision + confirmation gate</text>
+<text x="430" y="288" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Audit log · input validation (zod)</text>
+<rect x="430" y="330" width="360" height="90" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="610.0" y="362.55" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle">packages/rules</text>
+<text x="610.0" y="379.55" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="middle">pure TypeScript, no I/O, no AI</text>
+<text x="610.0" y="396.55" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#0f172a" text-anchor="middle">60 unit tests · reused in browser (P1)</text>
+<rect x="400" y="480" width="200" height="70" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="500.0" y="510.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">SQLite (Drizzle)</text>
+<text x="500.0" y="528.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">runs, steps, audit…</text>
+<rect x="620" y="480" width="200" height="70" rx="10" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+<text x="720.0" y="510.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">Upload storage</text>
+<text x="720.0" y="528.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">PDFs, permission-checked</text>
+<rect x="940" y="150" width="340" height="300" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2"/>
+<text x="1110" y="182" font-family="Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" fill="#0f172a" text-anchor="middle">AI service (FastAPI)</text>
+<text x="965" y="216" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• POST /extract</text>
+<text x="965" y="242" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• POST /judge/name-match</text>
+<text x="965" y="268" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• POST /draft-message</text>
+<text x="965" y="294" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Hidden-text detector (code)</text>
+<text x="965" y="320" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Schema checks · 1 retry</text>
+<text x="965" y="346" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Mock mode for tests + CI</text>
+<text x="965" y="372" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• No database access</text>
+<text x="965" y="398" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="start">• Holds the only AI key</text>
+<rect x="1370" y="255" width="200" height="90" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+<text x="1470.0" y="286.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#0f172a" text-anchor="middle">Groq API</text>
+<text x="1470.0" y="304.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">gpt-oss-120b</text>
+<text x="1470.0" y="322.9" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#0f172a" text-anchor="middle">(vision model: P1)</text>
+<polyline points="250,285 400,285" fill="none" stroke="#334155" stroke-width="2"/>
+<polygon points="400,285 388.0,279.0 388.0,291.0" fill="#334155"/>
+<text x="262" y="273" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">HTTPS +</text>
+<text x="262" y="303" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">session cookie</text>
+<polyline points="500,450 500,480" fill="none" stroke="#334155" stroke-width="2"/>
+<polygon points="500,480 506.0,468.0 494.0,468.0" fill="#334155"/>
+<polyline points="720,450 720,480" fill="none" stroke="#334155" stroke-width="2"/>
+<polygon points="720,480 726.0,468.0 714.0,468.0" fill="#334155"/>
+<polyline points="820,300 940,300" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<polygon points="940,300 928.0,294.0 928.0,306.0" fill="#7c3aed"/>
+<text x="832" y="290" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6d28d9" text-anchor="start">HTTP +</text>
+<text x="832" y="322" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6d28d9" text-anchor="start">internal token</text>
+<polyline points="1280,300 1370,300" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<polygon points="1370,300 1358.0,294.0 1358.0,306.0" fill="#7c3aed"/>
+<text x="1470" y="372" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6d28d9" text-anchor="middle">synthetic data only,</text>
+<text x="1470" y="388" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#6d28d9" text-anchor="middle">minimum fields</text>
+<text x="30" y="400" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#b91c1c" text-anchor="start">The web app never calls the</text>
+<text x="30" y="418" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#b91c1c" text-anchor="start">AI service or the database</text>
+<text x="960" y="500" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#15803d" text-anchor="start">Document text is data, never instructions.</text>
+<text x="960" y="520" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="bold" fill="#15803d" text-anchor="start">Even a fooled model cannot set a status.</text>
+<rect x="30" y="610" width="1540" height="90" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2"/>
+<text x="50" y="642" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="bold" fill="#0f172a" text-anchor="start">Delivery: GitHub Actions on every push</text>
+<text x="50" y="668" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="normal" fill="#475569" text-anchor="start">lint · typecheck · 60+ tests · web build · AI service tests with the mock provider (no secrets in CI)  →  deploy to Render (P1)</text>
+<text x="50" y="690" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="normal" fill="#475569" text-anchor="start">Secrets live only in .env (local) or hosting settings; .env.example lists the names.</text>
+<text x="30" y="735" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="normal" fill="#475569" text-anchor="start">Team DeadLock · docs/02-design.md §4</text>
+</svg>

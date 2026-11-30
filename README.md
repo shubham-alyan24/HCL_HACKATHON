@@ -19,15 +19,30 @@ Who does what at each stage: [docs/team-plan.md](docs/team-plan.md).
 
 ## Selected problem
 
-_TBD after Stage 1._ Full framing: [docs/01-problem-framing.md](docs/01-problem-framing.md).
+**Sector (our assumption):** Payvora, a fictional payments provider whose customers are small merchants, mostly sole proprietors.
+
+> Payvora's onboarding reviewers find incomplete or inconsistent merchant applications by hand, and late. This delays activation for genuine merchants, and lets subtle mismatches slip through, such as payouts to an account the merchant doesn't own.
+
+Payment aggregators in India must do due diligence on the merchants they onboard (RBI, source S5). Full framing, evidence and assumptions: [docs/01-problem-framing.md](docs/01-problem-framing.md).
 
 ## Parked candidate problems
 
-_TBD after Stage 1._ For each one: what it is, why we parked it, and what we would do next.
+| Candidate | Why we parked it | What we would do next |
+|---|---|---|
+| Merchants don't know what they need before they start | Drop-off can't be measured credibly with synthetic data, and an AI help assistant risks confident but wrong policy answers | Measure where merchants drop out, then build an assistant that answers only from the policy text, with its quotes checked by code |
+| Chasing merchants by hand, with unclear requests | Mostly a consequence of the selected problem; its core is folded into our solution (an instant checklist plus a verified message) | Automatic reminders and response-time tracking |
 
 ## Solution summary
 
-_TBD after Stage 2._ Design: [docs/02-design.md](docs/02-design.md).
+**OnboardCheck** checks a merchant's application (form, GST certificate and bank proof) in seconds and returns **APPROVED**, **PENDING** or **REJECTED**, with every check visible.
+
+- **Rules make every decision.**
+- **AI only recommends:** it reads the documents, judges names that are written differently, and drafts the message to the merchant.
+- **A human confirms** every rejection and every approval that relied on AI.
+- **Merchants with fixable mistakes get an instant checklist** instead of an email loop.
+- **Fraud signals are never shown to merchants.**
+
+Design: [docs/02-design.md](docs/02-design.md) · Full specification: [docs/spec.md](docs/spec.md)
 
 ## Technology stack
 
