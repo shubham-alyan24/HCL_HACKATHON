@@ -2,6 +2,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -98,7 +99,7 @@ async def extract(
                                fields=nulls, meta=meta)
 
     # The model only ever sees the visible text, never the hidden spans or the form values.
-    result, meta = provider.extract(pdf.visible_text, expected_doc_type)
+    result, meta = await run_in_threadpool(provider.extract, pdf.visible_text, expected_doc_type)
     return ExtractResponse(
         doc_type_detected=result.doc_type_detected,
         is_scanned=False,
