@@ -36,3 +36,7 @@ uploads/
 .DS_Store
 Thumbs.db
 *.log
+
+# App data
+apps/api/storage/
+apps/api/data/
