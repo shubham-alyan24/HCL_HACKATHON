@@ -1,3 +1,4 @@
+import { join, resolve } from 'node:path';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
@@ -22,7 +23,9 @@ export interface AppDeps {
 export function createApp(deps: AppDeps) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(helmet());
+  if (deps.config.env === 'production') app.set('trust proxy', 1); // behind the host's HTTPS proxy
+  // upgrade-insecure-requests only in production: locally the site is plain http://localhost.
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: deps.config.env === 'production' ? [] : null } } }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(readSession(deps.config));
@@ -42,6 +45,19 @@ export function createApp(deps: AppDeps) {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Route not found' } });
   });
+
+  // Production: serve the built web app from the same origin, so the session cookie needs no CORS.
+  // Hashed assets are cached for a year; any other GET gets index.html, so deep links work in React Router.
+  if (deps.config.webDistDir) {
+    const dist = resolve(deps.config.webDistDir);
+    app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
+    app.use(express.static(dist, { index: false }));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(join(dist, 'index.html'));
+    });
+  }
   app.use(errorHandler);
   return app;
 }
