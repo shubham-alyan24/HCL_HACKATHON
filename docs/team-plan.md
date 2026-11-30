@@ -146,8 +146,8 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 | Who | Phase 2: Design | Phase 3: Build | Phase 4: Test | Phase 5: Present |
 |---|---|---|---|---|
-| **Shubham** | `02-design.md`, `spec.md`, target journey and architecture diagrams, `docs/test-plan.md` | Rules, API, pipeline, Postgres + queue + workers, web app, CI/CD | Fix bugs, `docs/test-summary.md` | Final slides, `hackathon-final` tag |
-| **Amarjeet** | `docs/ai-design.md` (AI design note) | AI service, prompts, hidden-text detector, Gemini fallback, sample generator, evaluation, name-pair dataset | Evaluation results, AI tests | Rehearse |
+| **Shubham** | `02-design.md`, `spec.md`, target journey and architecture diagrams, `docs/test-plan.md` | Rules, API, pipeline, Postgres + queue + workers, CI/CD, deployment | Fix bugs, `docs/test-summary.md` | Final slides, `hackathon-final` tag |
+| **Amarjeet** | `docs/ai-design.md` (AI design note) | AI service, prompts, hidden-text detector, Gemini fallback, sample generator, evaluation, name-pair dataset, **web app screens** | Evaluation results, AI tests | Rehearse |
 | **Guruveer** | — | — | — | **Finish the README** (every section the brief requires, no TBDs) |
 | **Himanshu** | — | — | — | — |
 | **Deepak** | — | — | — | — |
