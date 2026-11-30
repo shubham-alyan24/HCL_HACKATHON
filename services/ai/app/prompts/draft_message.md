@@ -33,9 +33,11 @@ Status: {status}
 <document>
 merchant_first_name: {merchant_first_name}
 action_items:
-{action_items_as_lines}   # one line per item: "- [{id}] {text}"
+{action_items_as_lines}
 </document>
 ```
+
+`{action_items_as_lines}` is one line per item: `- [<id>] <text>`.
 
 ## Output shape (exact)
 
