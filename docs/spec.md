@@ -376,12 +376,13 @@ needs_confirmation = (status == REJECTED)
 
 ```mermaid
 flowchart LR
-  W["React web app<br/>(merchant · reviewer · admin)"] -- "HTTPS + cookie" --> A["Express API<br/>pipeline · rules · auth"]
-  A --> D[("SQLite<br/>Drizzle ORM")]
-  A --> F["Upload storage<br/>(local disk)"]
-  A -- "HTTP + X-Internal-Token" --> S["AI service (FastAPI)<br/>extract · judge · draft<br/>hidden-text detector"]
+  W["React web app<br/>(merchant · reviewer · admin)"] -- "HTTPS + cookie" --> A["Express API<br/>auth · queue a run · review"]
+  A --> D[("PostgreSQL<br/>data · PDF files · job queue")]
+  K["Queue workers (1..N)<br/>8-stage pipeline · rules"] -- "claim job (SKIP LOCKED)" --> D
+  K -- "HTTP + X-Internal-Token" --> S["AI service (FastAPI)<br/>extract · judge · draft<br/>hidden-text detector"]
   S --> G["Groq API<br/>text model · vision model (P1)"]
-  R["packages/rules<br/>(pure TypeScript)"] -.used by.-> A
+  S -. "fallback on rate limit" .-> GM["Gemini API"]
+  R["packages/rules<br/>(pure TypeScript)"] -.used by.-> K
   R -.used by (P1 pre-check).-> W
 ```
 
@@ -389,10 +390,12 @@ flowchart LR
 
 - **The web app talks only to Express.** It never calls the AI service or the database.
 - **The AI service has no state.** It takes a file or text and returns JSON. It has no database access, holds the only AI key, and requires an internal token.
-- **Express owns the pipeline and all decisions.** It saves every step before showing it, so a page refresh never loses progress and past runs can be replayed.
+- **The API queues; workers decide.** The API saves each application and its job in one transaction. A queue worker runs the pipeline and saves every step before the next one starts, so a page refresh never loses progress and past runs can be replayed. Any number of API copies and workers can run (decision D13 in `02-design.md`).
 - **All business rules live in one package.** They are tested once and used by both the API and the browser.
 
-## 15. Data model (SQLite through Drizzle; ids are UUID strings)
+## 15. Data model (PostgreSQL with plain SQL migrations; ids are UUID strings)
+
+*Stage 3 change (D13):* PDF bytes live in `document_files` (keyed by SHA-256) and the work queue in `jobs`. See `apps/api/src/db/migrations/` for the exact schema.
 
 | Table | Columns |
 |---|---|
@@ -492,7 +495,7 @@ Use the **current stable versions at setup** and let the lockfiles pin them.
 | Layer | Choice |
 |---|---|
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query |
-| API | Node 22+ (LTS), Express, TypeScript, `zod`, `multer`, Drizzle ORM with `better-sqlite3`, `bcrypt`, `jsonwebtoken`, `helmet` |
+| API | Node 22+ (LTS), Express, TypeScript, `zod`, `multer`, `pg` with PostgreSQL 17 (plain SQL migrations; PGlite in tests), `bcryptjs`, `jsonwebtoken`, `cookie-parser`, `helmet` |
 | Shared rules | `packages/rules`: pure TypeScript, no dependencies |
 | AI service | Python 3.12+, FastAPI, Pydantic v2, `groq` SDK, PyMuPDF; managed with `uv` |
 | Tests | Vitest, Supertest, pytest |
@@ -505,7 +508,7 @@ apps/web/                 React app (merchant, reviewer, admin)
 apps/api/                 Express API
   src/pipeline/           stage runner + one file per stage
   src/routes/             auth, applications, review, admin, samples
-  src/db/                 Drizzle schema, migrations, seed
+  src/db/                 SQL migrations, database helpers
 packages/rules/           pure rule functions + tests (shared by api and web)
 services/ai/              FastAPI service
   app/prompts/            versioned prompt files
@@ -537,8 +540,8 @@ uv run --project services/ai python eval/run.py     # live AI evaluation (needs 
 
 | Service | Variables |
 |---|---|
-| API | `PORT`, `DATABASE_PATH`, `UPLOAD_DIR`, `JWT_SECRET`, `AI_SERVICE_URL`, `AI_INTERNAL_TOKEN`, `AI_CONFIDENCE_THRESHOLD=0.7`, `NAME_MATCH_THRESHOLD=0.8`, `DEMO_MODE`, `SEED_REVIEWER_PASSWORD`, `SEED_ADMIN_PASSWORD` |
-| AI service | `AI_PROVIDER`, `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `GROQ_VISION_MODEL`, `AI_INTERNAL_TOKEN`, `AI_TIMEOUT_SECONDS=20` |
+| API and workers | `PORT`, `DATABASE_URL`, `DB_POOL_MAX`, `RUN_WORKER`, `WORKER_CONCURRENCY`, `WORKER_POLL_MS`, `JOB_STALE_SECONDS`, `JWT_SECRET`, `AI_SERVICE_URL`, `AI_INTERNAL_TOKEN`, `AI_CONFIDENCE_THRESHOLD=0.7`, `NAME_MATCH_THRESHOLD=0.8`, `DEMO_MODE`, `SEED_REVIEWER_PASSWORD`, `SEED_ADMIN_PASSWORD` |
+| AI service | `AI_PROVIDER`, `AI_FALLBACK_PROVIDER`, `GROQ_API_KEY`, `GROQ_TEXT_MODEL`, `GROQ_VISION_MODEL`, `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL`, `AI_INTERNAL_TOKEN`, `AI_TIMEOUT_SECONDS=20` |
 
 ## 22. Code conventions
 
@@ -606,8 +609,8 @@ export function checkGstinPanMatch(gstin: string, pan: string): Check {
   - **`python` job:** `uv sync`, pytest.
   - Runs with `AI_PROVIDER=mock`, so **no secrets are needed in CI**.
 - **`deploy.yml`** (P1) runs on push to `main` once CI passes. It triggers Render deploy hooks (`RENDER_DEPLOY_HOOK_API`, `RENDER_DEPLOY_HOOK_AI` in GitHub Secrets).
-  - **Two Render services:** the API, which serves the built web app, and the AI service.
-  - **SQLite on Render's free tier is wiped on each deploy and restart.** Demo data is re-seeded on startup, and we say so as a limitation.
+  - **Two Render services plus a managed Postgres:** the API (serves the built web app and runs the built-in queue worker, `RUN_WORKER=true`), and the AI service. Separate workers are a configuration change, not a code change.
+  - Data survives redeploys because it lives in Postgres, not on the service's disk.
   - Free services sleep, so call `/health` on both before presenting.
 
 ## 25. Hackathon deliverables
@@ -673,7 +676,7 @@ If the organisers' stage times differ, keep the order and squeeze the build stag
 | 6 | Demo-grade login: no password reset or MFA | Limitation |
 | 7 | Free-tier AI: rate limits, and the provider may keep inputs. That's why only synthetic data is used. | Risk / limitation |
 | 8 | Vision model availability on Groq can change | Risk. Mitigation: scanned PDFs are P1; low confidence → PENDING |
-| 9 | Render free tier: services sleep and the SQLite file is wiped on redeploy | Limitation. Mitigation: seed on startup, warm up before the demo |
+| 9 | Render free tier: services sleep, and free databases have time and size limits | Limitation. Mitigation: warm up before the demo; synthetic data only, so the database can be recreated at any time |
 | 10 | 5-hour build | Risk. Mitigation: P0/P1 split, mock AI first, live AI second |
 
 ## 29. Open questions

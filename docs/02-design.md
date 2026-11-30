@@ -48,12 +48,28 @@
 | Part | Responsibility | Talks to |
 |---|---|---|
 | **Web app** (React) | Merchant, reviewer and admin screens | Express API only |
-| **Express API** | Login and roles, the 8-stage pipeline, decisions, audit log | SQLite, upload storage, AI service |
-| **`packages/rules`** | Pure rule functions: no I/O, no AI | Used by the API (and, P1, by the browser) |
-| **SQLite** | Users, merchants, runs, steps, documents, messages, AI calls, audit events | — |
-| **AI service** (FastAPI) | Extract, name judgment, message draft; hidden-text detector; schema checks | Groq only. It has **no database access**, holds the **only AI key**, and requires an internal token. |
+| **Express API** | Login and roles; accepts applications and **queues** them; reviewer actions; audit log | PostgreSQL |
+| **Queue workers** | Run the 8-stage pipeline for each queued application; retry on unexpected errors | PostgreSQL, AI service |
+| **`packages/rules`** | Pure rule functions: no I/O, no AI | Used by the workers and the API (and, P1, by the browser) |
+| **PostgreSQL** | Users, merchants, runs, steps, documents and their PDF bytes, messages, AI calls, audit events, **and the job queue** | — |
+| **AI service** (FastAPI) | Extract, name judgment, message draft; hidden-text detector; schema checks | Groq, with Gemini as fallback. It has **no database access**, holds the **only AI keys**, and requires an internal token. |
 
-**How the parts connect:** the browser calls the API with a session cookie. The API runs the pipeline and saves each step **before** showing it, so a page refresh never loses progress. The API calls the AI service with an internal token, and the AI service calls Groq. **The web app never talks to the AI service or the database directly.**
+**How the parts connect:** the browser calls the API with a session cookie. On submit, the API saves the application **and a job** in one transaction and answers at once. A worker claims the job, runs the pipeline, and saves each step **before** the next starts, so a page refresh never loses progress. Workers call the AI service with an internal token, and the AI service calls Groq (or Gemini if Groq is rate-limited). **The web app never talks to the AI service or the database directly.**
+
+### How it scales
+
+Every part except the database keeps no state of its own, so each one scales by running more copies:
+
+| Part | Scales by | Why it's safe |
+|---|---|---|
+| API | More copies behind a load balancer | Sessions are signed cookies (shared `JWT_SECRET`); files and data are in Postgres, not on a server's disk |
+| Workers | More copies (`--scale worker=N`); `WORKER_CONCURRENCY` runs per worker | Workers claim jobs with `FOR UPDATE SKIP LOCKED`, so no job is ever taken twice |
+| AI service | More copies | Stateless; Groq rate limits are spread over two providers and capped by worker concurrency |
+| PostgreSQL | A bigger instance, then read replicas for the reviewer screens | Connection pools are capped per process (`DB_POOL_MAX`) |
+
+**Measured** (laptop, mock AI, Postgres 17 in Docker): 30 merchants submitting at the same moment were all accepted in 119 ms, because the API only queues work. All 30 were decided in 1.1 s by 3 worker processes, which split the jobs 12 / 10 / 8. No job ran twice. Script: `apps/api/scripts/burst.ts`.
+
+**Failure handling:** an unexpected error is retried after 10 s and then 40 s. After the third failure the run is marked `error` and goes to a reviewer. If a worker dies mid-job, the job is put back in the queue after 10 minutes. AI outages are never retried: they become warnings and manual review straight away (E5), so a merchant is never left waiting on a broken model.
 
 ## 5. Technology choices
 
@@ -62,9 +78,10 @@
 | UI | React, TypeScript, Vite, Tailwind | Fast to build; works on phones and laptops; types shared with the API | Plain HTML (too slow to make responsive and interactive) |
 | API | Node.js, Express 5, TypeScript, `zod` | Simple and well known; strict input validation | NestJS (too much structure for 4 hours) |
 | Rules | A pure TypeScript package | Testable without servers; reusable in the browser | Rules inside route handlers (hard to test, can't reuse) |
-| Data | SQLite through Drizzle ORM | Zero setup; a real SQL schema with migrations | Postgres (production choice, more setup) |
+| Data | PostgreSQL 17 (`pg`), plain SQL migrations; PGlite (Postgres in WebAssembly) for tests | Shared by every API and worker copy, so the system scales out; every query readable; tests need no server (see D13) | SQLite (one file on one machine, our Stage 3 start, D11); an ORM (hides the SQL we need to explain) |
+| Queue | A `jobs` table in Postgres, claimed with `FOR UPDATE SKIP LOCKED` | No extra service. A job is written in the same transaction as its run, so neither can exist without the other (see D13) | Redis + BullMQ (one more service to run and secure, for no gain at our scale) |
 | AI service | Python, FastAPI, Pydantic, PyMuPDF | Best PDF tooling; Pydantic enforces the output schema | AI calls inside Express (mixes the key and untrusted input into the core service) |
-| Model | Groq, `openai/gpt-oss-120b` | Fast, supports structured JSON output, free tier | A fine-tuned model (no time or data) |
+| Model | Groq, `openai/gpt-oss-120b`; Gemini `gemini-3.5-flash-lite` as fallback | Fast, supports structured JSON output, free tier. The fallback keeps a burst of applications out of manual review when Groq rate-limits (see D14). | A fine-tuned model (no time or data) |
 | Tests | Vitest, Supertest, pytest | Already running in CI | — |
 | Delivery | GitHub Actions; Render (P1) | CI on every push with no secrets | — |
 
@@ -76,7 +93,9 @@
 | `merchants` | One row per business | `activated_at` is set only through the activation gate |
 | `runs` | One row per submission | Rule `status`, plus `override_status` and reason. `needs_confirmation`, `ai_assisted`, and a snapshot of the submission with sensitive fields masked. Unique (merchant, run_number), so resubmissions are linked. |
 | `run_steps` | Each pipeline stage and its `Check[]` | Saved before being shown, so runs can be replayed |
-| `documents` | Uploaded PDFs and extracted fields | Unique (run, doc_type); file served only after a permission check |
+| `documents` | One row per document per run, with extracted fields | Unique (run, doc_type); file served only after a permission check |
+| `document_files` | PDF bytes, keyed by SHA-256 | Every API and worker copy can read them; a document carried over on resubmission is stored once. **Simulated object storage**: production would use S3 behind the same two functions (`src/storage.ts`). |
+| `jobs` | The work queue | `queued` → `running` → `done` / `failed`; attempts, retry time, which worker ran it, last error |
 | `messages` | Message draft and sent version | `source` = `ai` or `template`; result of the verifier |
 | `ai_calls` | Every AI call | Model, prompt version, latency, tokens, ok/error. **No document text.** |
 | `audit_events` | Confirm, override, send, AI toggle | Never deleted (`ON DELETE RESTRICT`) |
@@ -120,13 +139,17 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 | Sessions | bcrypt password hashes; httpOnly, SameSite cookie |
 | Merchant view | **Fraud signals and risk levels are never shown to merchants**, so we don't teach fraudsters which check caught them |
 | Audit | Every confirm, override, send and AI toggle is recorded |
+| Concurrency | Confirm, send and sign-up are single conditional updates or unique constraints, so two reviewers clicking at once can't both confirm, and a message is sent only if its text is exactly what was checked |
+| Database | Parameterised queries only. The local Postgres listens on this machine only. Credentials come from `DATABASE_URL`, which production must set explicitly. |
 
 ## 10. Test approach
 
 | Level | What | Tool |
 |---|---|---|
-| Unit | Every rule (valid, invalid, edge values), the decision policy, the confirmation gate. **60 tests already passing.** | Vitest |
-| Integration | Scenarios run through the real pipeline with recorded AI responses; assert status, risk and failing checks | Vitest + Supertest |
+| Unit | Every rule (valid, invalid, edge values), the decision policy, the confirmation gate, the message verifier. **81 tests.** | Vitest |
+| Integration | Scenarios run through the real pipeline and queue, on a real Postgres (PGlite) with recorded AI responses; assert status, risk and failing checks | Vitest + Supertest |
+| Queue | Transactional enqueue, no double claims, retry with a clean timeline, failure after the last attempt, recovery from a dead worker | Vitest + PGlite |
+| End to end | Every sample scenario through the running API, workers and AI service (`scripts/smoke.ts`); a 30-application burst (`scripts/burst.ts`) | Scripts |
 | Access | Cross-merchant access returns 404; wrong role returns 403; not logged in returns 401 | Vitest + Supertest |
 | AI service | Schema checks, retry, timeout, hidden-text detector, message verifier | pytest |
 | AI evaluation | Live model against the labelled datasets | `eval/run.py` |
@@ -168,6 +191,10 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 | D8 | Separate, stateless AI service | Isolates the key and untrusted documents from the core system |
 | D9 | GST-registered merchants only (for now) | Research showed registration isn't universal (S4); a PAN-only path is a next step |
 | D10 | Mock AI in tests and CI | Tests are repeatable and need no secrets |
+| D11 | *(Stage 3, **superseded by D13**)* SQLite via Node's built-in `node:sqlite` with plain SQL migrations, instead of Drizzle ORM with `better-sqlite3` | `better-sqlite3` needs a native build that can fail on Windows machines and in CI. Plain SQL is easier for the whole team to read and explain. Kept: plain SQL migrations. Replaced: SQLite itself. |
+| D12 | *(Stage 3)* The message verifier runs in the API (`packages/rules`), not in the AI service | One place for all safety rules, already unit-tested. It works even when the AI is switched off, because the template fallback lives next to it. |
+| D13 | *(Stage 3)* PostgreSQL for data, files and the **job queue**; workers run the pipeline. **Redis is not used.** | We were asked to make the system scalable. SQLite is one file on one machine, the pipeline ran inside the API, and PDFs were on local disk: none of that works with a second server. Postgres fixes all three. A queue table with `SKIP LOCKED` gives the same guarantees as a Redis queue for our volume, with one less service to run, secure and pay for. And because a job is written in the same transaction as its run, a crash can't lose an application. Redis would be added later for caching or rate limiting if traffic needed it. |
+| D14 | *(Stage 3)* Gemini answers when Groq fails fast (rate limit, server error, bad JSON twice), but **not** after a Groq timeout | The free Groq tier rate-limits under load. Without a fallback, a burst of applications would all go to manual review. A timeout has already used the time budget, so it goes to manual review as before. Both models use the same prompts and schema checks, and the rules still decide. |
 
 ## 12. Assumptions this design depends on
 

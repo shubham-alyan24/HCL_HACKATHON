@@ -135,12 +135,19 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 **Rules:** always `git pull --rebase` before `git push`; never edit the other person's paths; a change to `docs/contracts.md` needs both people to agree.
 
+**Scalability round (added mid-phase, decision D13 and D14):** we were asked to make the system scalable.
+
+| | Part 1: Shubham | Part 2: Amarjeet |
+|---|---|---|
+| Built | SQLite → PostgreSQL 17; a job queue in Postgres with separate workers; PDFs in Postgres; Docker Compose; burst script; CI job that runs the full stack with 2 workers | Gemini provider and Groq→Gemini fallback on rate limits; AI service Dockerfile; fallback section of the AI design note |
+| Status | ✅ 37 API tests, 7/7 scenarios end to end, 30-application burst across 3 workers | ✅ 67 AI tests; image reviewed and run |
+
 ## All phases at a glance (details are added at the start of each phase)
 
 | Who | Phase 2: Design | Phase 3: Build | Phase 4: Test | Phase 5: Present |
 |---|---|---|---|---|
-| **Shubham** | `02-design.md`, `spec.md`, target journey and architecture diagrams, `docs/test-plan.md` | Rules, API, pipeline, web app, CI/CD, sample merchant data | Fix bugs, `docs/test-summary.md` | Final slides, `hackathon-final` tag |
-| **Amarjeet** | `docs/ai-design.md` (AI design note) | AI service, prompts, hidden-text detector, sample generator, evaluation, name-pair dataset | Evaluation results, AI tests | Rehearse |
+| **Shubham** | `02-design.md`, `spec.md`, target journey and architecture diagrams, `docs/test-plan.md` | Rules, API, pipeline, Postgres + queue + workers, web app, CI/CD | Fix bugs, `docs/test-summary.md` | Final slides, `hackathon-final` tag |
+| **Amarjeet** | `docs/ai-design.md` (AI design note) | AI service, prompts, hidden-text detector, Gemini fallback, sample generator, evaluation, name-pair dataset | Evaluation results, AI tests | Rehearse |
 | **Guruveer** | — | — | — | **Finish the README** (every section the brief requires, no TBDs) |
 | **Himanshu** | — | — | — | — |
 | **Deepak** | — | — | — | — |

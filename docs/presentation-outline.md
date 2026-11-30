@@ -39,4 +39,4 @@
 | Why are fraud reasons hidden from the merchant? | So we don't teach a fraudster which check caught them. They see "Under review", and a reviewer handles it. | Shubham |
 | What about merchants without GST registration? | Our research showed they exist (S4). They're out of scope for now; the next step is a path for merchants with only a PAN. | Shubham |
 | How did you check the code the AI wrote? | Tests first. The GSTIN check digit was computed by hand for the test. CI runs lint, type checks and tests on every push. We rejected an unvetted dependency. | Shubham |
-| Why SQLite? Would it scale? | It needs no setup for a prototype. In production: Postgres, a job queue, and object storage for documents. | Shubham |
+| Would it scale? Why not Redis? | Yes: the API and workers keep no state, so we add copies. Postgres holds the data, the PDFs and the job queue; workers claim jobs with SKIP LOCKED, so none runs twice. We measured 30 simultaneous applications accepted in 119 ms and decided in 1.1 s by 3 workers. Redis would be a fourth service for no gain at our volume (D13). | Shubham |

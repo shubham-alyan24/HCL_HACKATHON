@@ -12,7 +12,7 @@
 | Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [team plan](docs/team-plan.md) |
 | **1. Discover & Frame** | ✅ Done | [`stage1-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage1-complete) | [Problem framing](docs/01-problem-framing.md) (3 candidates, evidence labels, selection, parked problems) · [Research notes](docs/research-notes.md) (10 sources) · [Current journey diagram](docs/diagrams/01-current-journey.png) · [Presentation outline](docs/presentation-outline.md) |
 | **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](services/ai/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
-| **3. Build** | ⏳ Next | — | Already in place: project skeleton, CI, and [`packages/rules`](packages/rules/src) with 60 passing tests. Next: pipeline, AI service, screens. |
+| **3. Build** | ⏳ In progress | — | Done: [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** ([schema](apps/api/src/db/migrations/), [queue](apps/api/src/queue.ts); 37 tests); the [AI service](services/ai/) with Groq, a Gemini fallback and mock mode; [sample PDFs](samples/); [Docker Compose](docker-compose.yml). All 7 sample scenarios pass end to end. Next: screens, live-model check, deploy. |
 | 4. Test & Learn | — | — | _Test plan, test summary, evaluation results_ |
 | 5. Present | — | `hackathon-final` | _Final README, demo_ |
 
@@ -62,47 +62,63 @@ Design: [docs/02-design.md](docs/02-design.md) · Full specification: [docs/spec
 | Layer | Choice | Why |
 |---|---|---|
 | User interface | React + TypeScript + Vite, Tailwind CSS | Fast to build, works on phones and laptops |
-| Service / API | Node.js + Express (TypeScript) | Runs the processing pipeline and holds all decision logic |
+| Service / API | Node.js + Express (TypeScript) | Accepts applications and queues them; reviewer actions |
+| Queue workers | Same codebase (`npm run worker`) | Run the 8-stage pipeline; add more to handle more load |
 | Business rules | `packages/rules`: pure TypeScript functions | Deterministic, unit-tested; shared by the API and the browser |
-| Data store | SQLite through Drizzle ORM | No setup needed for a prototype; _added in the build stage_ |
-| AI component | Python FastAPI service calling Groq (with a mock mode) | Isolated: no database access, holds the only AI key |
-| Tests | Vitest, Supertest, pytest | |
-| Delivery | GitHub Actions (CI on every push) | |
+| Data store | PostgreSQL 17 with plain SQL migrations; also holds the PDFs and the job queue | Shared by every API and worker copy, so the system scales out (decision D13) |
+| AI component | Python FastAPI service calling Groq, with Gemini as fallback and a mock mode | Isolated: no database access, holds the only AI keys |
+| Tests | Vitest, Supertest, PGlite (real Postgres in-process), pytest | No database server needed for tests or CI |
+| Delivery | GitHub Actions (CI on every push), Docker Compose | |
 
 ## Setup and run
 
-Requires Node.js 22+, Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+Requires Node.js 22+, Python 3.12+, [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```bash
-cp .env.example .env                      # AI_PROVIDER=mock works with no API key
+cp .env.example .env                      # set AI_INTERNAL_TOKEN (any long random value); AI_PROVIDER=mock needs no key
+docker compose up -d db                   # PostgreSQL 17 on localhost:5433 (port 5433 avoids clashing with a local Postgres)
 npm install                               # installs web, API and rules packages
-npm run dev                               # API on :4000 + web app on :5173
+npm run dev                               # API on :4000 (with a built-in queue worker) + web app on :5173
 cd services/ai && uv sync && uv run uvicorn app.main:app --reload --port 8000
 ```
+
+**Scaling demo:** run the API without its built-in worker, start 3 separate workers, then submit 30 applications at once.
+
+```bash
+RUN_WORKER=false npm run start -w @onboard/api      # terminal 1: the API only queues work
+npm run worker -w @onboard/api                      # terminals 2, 3, 4: one worker each
+BURST_COUNT=30 DATABASE_URL=postgres://onboard:onboard-local-dev@localhost:5433/onboardcheck npm run burst -w @onboard/api
+```
+
+Measured on a laptop with the mock AI: 30 simultaneous applications were accepted in 119 ms and all decided in 1.1 s, with the 3 workers sharing the jobs 12 / 10 / 8 and no job run twice. How each part scales: [docs/02-design.md](docs/02-design.md) §4.
+
+**Everything in containers:** `docker compose --profile full up --build --scale worker=3`. CI builds this stack on every push, runs it with 2 workers, and plays every scenario plus a 20-application burst against it (the `stack` job). On Windows, prefix the build with `BUILDX_BAKE_ENTITLEMENTS_FS=0`: Docker's newer build engine mishandles Windows paths to Dockerfiles.
 
 ## Tests
 
 ```bash
-npm test                                  # rules + API (Vitest)
+npm test                                  # rules + API (Vitest; the API tests use PGlite, so no database server is needed)
 npm run lint && npm run typecheck
 cd services/ai && uv run pytest           # AI service (mock provider, no key needed)
 ```
 
-CI runs all of these on every push (`.github/workflows/ci.yml`). The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/02-design.md](docs/02-design.md) §10. The detailed test plan and results arrive in Stage 4.
+CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/02-design.md](docs/02-design.md) §10. The detailed test plan and results arrive in Stage 4.
 
 ## Implemented vs simulated
 
 | Component | Type | Status now |
 |---|---|---|
-| Business rules (formats, check digits, cross-checks, decision policy) | **Implemented** | ✅ Done: 60 unit tests |
-| API (Express) | **Implemented** | Skeleton (health check, error handling); pipeline in Stage 3 |
+| Business rules (formats, check digits, cross-checks, document checks, decision policy, message verifier) | **Implemented** | ✅ Done: 81 unit tests |
+| API (Express): queue a run, review, confirm, override, messages, admin switch | **Implemented** | ✅ Done: 37 tests (every scenario, the queue, access control, upload checks) |
+| Queue and workers: Postgres job queue (`SKIP LOCKED`), retries with backoff, recovery from a dead worker | **Implemented** | ✅ Done; 3 workers tested with a 30-application burst |
 | Web app (React) | **Implemented** | Skeleton; screens in Stage 3 |
-| Data store | **Implemented** (SQLite) | Stage 3 |
-| AI service (FastAPI) | **Implemented**: live Groq model, plus a **mock** provider for tests and CI | Skeleton (internal-token protection, health); AI tasks in Stage 3 |
-| Login | **Implemented**, demo-grade (pre-made reviewer and admin accounts) | Stage 3 |
+| Data store | **Implemented** (PostgreSQL 17, plain SQL migrations) | ✅ Done |
+| Document file storage | **Simulated object storage**: PDFs are stored in Postgres, keyed by SHA-256; production would use S3 behind the same two functions | ✅ Done |
+| AI service (FastAPI) | **Implemented**: live Groq model with Gemini fallback, plus a **mock** provider for tests and CI | ✅ Done (mock verified end to end; live check next) |
+| Login | **Implemented**, demo-grade (bcrypt hashes, httpOnly session cookie, pre-made reviewer and admin accounts) | ✅ Done |
 | GST registry and bank-account verification | **Simulated** with format, check-digit and cross-field rules | By design (no real lookups) |
-| Email to merchants | **Simulated**: messages are delivered in the app | Stage 3 |
-| Merchant documents | **Synthetic** PDFs generated by a script | Stage 3 |
+| Email to merchants | **Simulated**: messages are delivered in the app | ✅ API done; screen next |
+| Merchant documents | **Synthetic** PDFs generated by a script | ✅ Done: 6 scenarios plus a follow-up |
 
 ## Assumptions
 
@@ -125,7 +141,7 @@ The full note is [docs/ai-design.md](docs/ai-design.md).
 
 | Topic | Summary |
 |---|---|
-| **Model / service** | Groq, `openai/gpt-oss-120b`, temperature 0, JSON-schema output. A mock provider is used for tests and CI. |
+| **Model / service** | Groq, `openai/gpt-oss-120b`, temperature 0, JSON-schema output. Gemini `gemini-3.5-flash-lite` answers if Groq is rate-limited. A mock provider is used for tests and CI. |
 | **What AI does** | Reads fields from documents, judges ambiguous name pairs, drafts merchant messages. **It never sets a status.** |
 | **Prompts and context** | Versioned prompt files in [`services/ai/app/prompts/`](services/ai/app/prompts/). Each task gets only the fields it needs; the extractor never sees the form values. |
 | **Guardrails** | Document text is treated as untrusted data. Hidden text is detected by code. Schema checks with 1 retry. Confidence thresholds (0.7 / 0.8). A code verifier checks drafted messages. A human confirms AI-assisted approvals and all rejections. |

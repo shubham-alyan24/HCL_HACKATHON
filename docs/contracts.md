@@ -61,6 +61,8 @@ Response:
 
 `verdict` is one of `same_entity`, `different_entity`, `individual_person` or `unsure`. `confidence` is between 0 and 1. `reasoning` is 1–2 plain sentences.
 
+**`name_a` is always one clean name, never a combined string.** For the bank-holder check, the API asks about the **legal name** first. If that doesn't pass and the merchant has a genuinely different trade name, it calls again with the **trade name**. The rules keep the best result and record which name matched (`comparedWith`). *Clarified in Stage 3, after the end-to-end smoke test found that a combined "X (trading as Y)" string failed to match.*
+
 ### `POST /draft-message`
 
 Request: `{"merchant_first_name": "Priya", "status": "PENDING", "action_items": [{"id": "x.doc_gstin", "text": "Please confirm..."}]}`
@@ -71,7 +73,11 @@ Response: `{"subject": "...", "body": "...", "covered_action_ids": ["x.doc_gstin
 
 ### `GET /health`
 
-`{"ok": true, "service": "ai", "provider": "groq" | "mock"}`. No token is needed.
+`{"ok": true, "service": "ai", "provider": "groq" | "gemini" | "mock", "fallback": "gemini" | null}`. No token is needed, and keys are never included.
+
+### Fallback provider (`AI_FALLBACK_PROVIDER`)
+
+*Added in Stage 3 (decision D14).* When the main provider fails fast (rate limit, server or connection error, invalid JSON twice), the AI service asks the fallback provider with the time that remains. After a **timeout** it does not fall back. Both failing gives the usual `502 ai_unavailable`. The API's contract doesn't change: `meta.model` shows which model answered, and the API logs it in `ai_calls`.
 
 ### Mock provider (`AI_PROVIDER=mock`)
 
