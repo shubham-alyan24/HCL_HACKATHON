@@ -12,7 +12,7 @@
 | Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [team plan](docs/team-plan.md) |
 | **1. Discover & Frame** | ✅ Done | [`stage1-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage1-complete) | [Problem framing](docs/01-problem-framing.md) (3 candidates, evidence labels, selection, parked problems) · [Research notes](docs/research-notes.md) (10 sources) · [Current journey diagram](docs/diagrams/01-current-journey.png) · [Presentation outline](docs/presentation-outline.md) |
 | **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](services/ai/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
-| **3. Build** | ⏳ In progress | — | Done: [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** ([schema](apps/api/src/db/migrations/), [queue](apps/api/src/queue.ts); 37 tests); the [AI service](services/ai/) with Groq, a Gemini fallback and mock mode; [sample PDFs](samples/); [Docker Compose](docker-compose.yml). All 7 sample scenarios pass end to end. Next: screens, live-model check, deploy. |
+| **3. Build** | ⏳ In progress | — | Done: [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** ([schema](apps/api/src/db/migrations/), [queue](apps/api/src/queue.ts); 37 tests); the [AI service](services/ai/) with Groq, a Gemini fallback and mock mode; [sample PDFs](samples/); [Docker Compose](docker-compose.yml). All 7 sample scenarios pass end to end, with the mock and with the live models. Next: screens (in progress), deploy. |
 | 4. Test & Learn | — | — | _Test plan, test summary, evaluation results_ |
 | 5. Present | — | `hackathon-final` | _Final README, demo_ |
 
@@ -114,7 +114,7 @@ CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the
 | Web app (React) | **Implemented** | Skeleton; screens in Stage 3 |
 | Data store | **Implemented** (PostgreSQL 17, plain SQL migrations) | ✅ Done |
 | Document file storage | **Simulated object storage**: PDFs are stored in Postgres, keyed by SHA-256; production would use S3 behind the same two functions | ✅ Done |
-| AI service (FastAPI) | **Implemented**: live Groq model with Gemini fallback, plus a **mock** provider for tests and CI | ✅ Done (mock verified end to end; live check next) |
+| AI service (FastAPI) | **Implemented**: live Groq model with Gemini fallback, plus a **mock** provider for tests and CI | ✅ Done: all 7 scenarios pass end to end with **live Groq**; when Groq hit its rate limit (8 times in one run), Gemini answered every call |
 | Login | **Implemented**, demo-grade (bcrypt hashes, httpOnly session cookie, pre-made reviewer and admin accounts) | ✅ Done |
 | GST registry and bank-account verification | **Simulated** with format, check-digit and cross-field rules | By design (no real lookups) |
 | Email to merchants | **Simulated**: messages are delivered in the app | ✅ API done; screen next |
