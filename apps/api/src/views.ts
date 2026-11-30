@@ -61,6 +61,14 @@ const HEADLINES: Record<MerchantState, string> = {
 
 export const effectiveStatus = (r: RunRow) => r.override_status ?? r.status;
 
+const worstResult = (checks: Check[]): 'pass' | 'warn' | 'fail' =>
+  checks.some((c) => c.result === 'fail') ? 'fail' : checks.some((c) => c.result === 'warn') ? 'warn' : 'pass';
+
+/** The merchant sees the decision stage as their own state: final outcomes only, never an unconfirmed rejection. */
+const DECISION_STATUS: Record<MerchantState, 'running' | 'pass' | 'warn' | 'fail'> = {
+  checking: 'running', approved: 'pass', confirming: 'warn', action_needed: 'warn', under_review: 'warn', rejected: 'fail',
+};
+
 export const getRun = (db: Db, id: string) => db.one<RunRow>('SELECT * FROM runs WHERE id = $1', [id]);
 
 /** What the merchant is allowed to see. Fraud signals and risk levels are never shown (spec §12, decision D6). */
@@ -92,8 +100,9 @@ export async function merchantRunView(db: Db, r: RunRow) {
     'SELECT id, doc_type, filename FROM documents WHERE run_id = $1 ORDER BY doc_type',
     [r.id],
   );
-  // Team decision (Amarjeet): merchants see each stage and every check that did not pass, with its reason.
-  // This relaxes spec §12: fraud-related reasons become visible too. Risk level and check ids stay hidden.
+  // Merchants see each stage and every check that did not pass, with its reason, so fixable problems are clear.
+  // Decision D6 still holds: fraud-signal checks are left out of the merchant view entirely (they don't count
+  // as passed or failed), so a fraudster never learns which check caught them. Risk and check ids stay hidden.
   const steps = await db.query<{ stage: string; status: string; checks: Check[]; started_at: Date; finished_at: Date | null }>(
     'SELECT stage, status, checks, started_at, finished_at FROM run_steps WHERE run_id = $1 ORDER BY seq',
     [r.id],
@@ -103,17 +112,20 @@ export async function merchantRunView(db: Db, r: RunRow) {
     runNumber: r.run_number,
     state,
     headline: HEADLINES[state],
-    steps: steps.map((s) => ({
-      stage: s.stage,
-      status: s.status,
-      passed: s.checks.filter((c) => c.result === 'pass').length,
-      // The decision stage's reason names the risk level, so it stays reviewer-only.
-      problems: s.checks
-        .filter((c) => c.result !== 'pass' && s.stage !== 'decision')
-        .map((c) => ({ label: c.label, result: c.result, reason: c.reason, action: c.merchantAction ?? null })),
-      startedAt: s.started_at,
-      finishedAt: s.finished_at,
-    })),
+    steps: steps.map((s) => {
+      const visible = s.checks.filter((c) => !c.fraudSignal);
+      // The decision stage's own check names the status and risk, so the merchant gets its outcome from the state instead.
+      const problems = s.stage === 'decision' ? [] : visible.filter((c) => c.result !== 'pass');
+      const status = s.status === 'running' ? 'running' : s.stage === 'decision' ? DECISION_STATUS[state] : worstResult(problems);
+      return {
+        stage: s.stage,
+        status,
+        passed: visible.filter((c) => c.result === 'pass').length,
+        problems: problems.map((c) => ({ label: c.label, result: c.result, reason: c.reason, action: c.merchantAction ?? null })),
+        startedAt: s.started_at,
+        finishedAt: s.finished_at,
+      };
+    }),
     actionItems: showChecklist ? r.action_items : [],
     message: sent ? { subject: message!.subject_sent, body: message!.body_sent, sentAt: message!.sent_at } : null,
     canResubmit: state !== 'approved' && state !== 'checking' && state !== 'confirming',

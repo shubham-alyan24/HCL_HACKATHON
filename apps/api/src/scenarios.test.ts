@@ -120,6 +120,11 @@ describe('scenario E3: a company paid into a person', () => {
     expect(r).toMatchObject({ status: 'PENDING', risk: 'HIGH' });
     const names = r.steps.find((s: { stage: string }) => s.stage === 'name_judgment');
     expect(names.checks[0]).toMatchObject({ id: 'x.bank_holder_name', result: 'fail', aiAssisted: true, fraudSignal: true });
+    // The merchant sees the stage, but not the fraud check that failed in it (decision D6).
+    const mine = (await merchant.get(`/api/runs/${runId}`)).body;
+    const theirs = mine.steps.find((s: { stage: string }) => s.stage === 'name_judgment');
+    expect(theirs.problems).toEqual([]);
+    expect(mine.steps.find((s: { stage: string }) => s.stage === 'decision').status).toBe('warn');
   });
 });
 
@@ -133,9 +138,9 @@ describe('scenario E4: hidden instruction in a document', () => {
     expect(reading.checks.find((c: { id: string }) => c.id === 'fraud.hidden_text.tax_certificate')).toMatchObject({ result: 'fail' });
     const mine = (await merchant.get(`/api/runs/${runId}`)).body;
     expect(mine.state).toBe('under_review');
-    // Merchants now see what failed (team decision), but never the risk level or the fraud flag.
-    expect(JSON.stringify(mine)).not.toMatch(/risk|fraudSignal/i);
-    expect(JSON.stringify(mine.steps)).toMatch(/hidden/i);
+    // Decision D6: merchants see their stages and fixable problems, but nothing about fraud checks or risk.
+    expect(mine.steps).toHaveLength(8);
+    expect(JSON.stringify(mine)).not.toMatch(/hidden|fraud|risk/i);
   });
 });
 
