@@ -4,7 +4,7 @@
 
 **Live demo:** https://onboardcheck-2hmd.onrender.com (synthetic data only; free hosting sleeps when idle, so the first load can take a minute)
 
-> **Status:** ✅ Stage 1 and Stage 2 complete (tagged). ⏳ Stage 3 (Build): backend, AI, queue and deployment are done and live; the screens are being built.
+> **Status:** ✅ Stages 1–4 complete: built, tested (including live models and the live deployment) and deployed. ⏳ Stage 5: presentation.
 > This README is updated at the end of every stage. Sections marked _TBD_ are filled in as stages finish, and none may remain at `hackathon-final`.
 
 ## Stage checkpoints and deliverables
@@ -14,9 +14,9 @@
 | Setup (first 30 min) | ✅ Done | — | This README, [AGENTS.md](AGENTS.md) (rules for AI assistants), [.env.example](.env.example), [team plan](docs/team-plan.md) |
 | **1. Discover & Frame** | ✅ Done | [`stage1-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage1-complete) | [Problem framing](docs/01-problem-framing.md) (3 candidates, evidence labels, selection, parked problems) · [Research notes](docs/research-notes.md) (10 sources) · [Current journey diagram](docs/diagrams/01-current-journey.png) · [Presentation outline](docs/presentation-outline.md) |
 | **2. Design** | ✅ Done | [`stage2-complete`](https://github.com/shubham-alyan24/HCL_HACKATHON/tree/stage2-complete) | [Design document](docs/02-design.md) (alternatives, journey, architecture, decisions, test approach) · [AI design note](docs/ai-design.md) · [Full spec](docs/spec.md) · [Target journey](docs/diagrams/02-target-journey.png) and [architecture](docs/diagrams/03-architecture.png) diagrams · [Prompts](services/ai/app/prompts/) · [Name-pair evaluation data](eval/datasets/name_pairs.csv) |
-| **3. Build** | ⏳ In progress | — | Done: [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** ([schema](apps/api/src/db/migrations/), [queue](apps/api/src/queue.ts); 37 tests); the [AI service](services/ai/) with Groq, a Gemini fallback and mock mode; [sample PDFs](samples/); [Docker Compose](docker-compose.yml). All 7 sample scenarios pass end to end, with the mock and with the live models. Next: screens (in progress), deploy. |
-| 4. Test & Learn | — | — | _Test plan, test summary, evaluation results_ |
-| 5. Present | — | `hackathon-final` | _Final README, demo_ |
+| **3. Build** | ✅ Done | — | [`packages/rules`](packages/rules/src) (81 tests); the API with login, review routes and the 8-stage [pipeline](apps/api/src/pipeline/pipeline.ts) run by **queue workers** on **PostgreSQL** (42 tests); the [AI service](services/ai/) with Groq, Gemini fallback and mock mode (73 tests); the [web app](apps/web/) for merchants, reviewers and admins (11 tests); [Docker Compose](docker-compose.yml); [deployment](render.yaml) through GitHub Actions. **Live:** https://onboardcheck-2hmd.onrender.com |
+| **4. Test & Learn** | ✅ Done | — | [Test plan and results](docs/test-summary.md) (every scenario in 4 environments, including live models and the live deployment; what testing found and fixed) · [AI evaluation results](eval/results/latest.md) |
+| **5. Present** | ⏳ Now | `hackathon-final` | [Presentation outline](docs/presentation-outline.md), [live demo](https://onboardcheck-2hmd.onrender.com) |
 
 ## Team
 
@@ -104,7 +104,7 @@ npm run lint && npm run typecheck
 cd services/ai && uv run pytest           # AI service (mock provider, no key needed)
 ```
 
-CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/02-design.md](docs/02-design.md) §10. The detailed test plan and results arrive in Stage 4.
+CI runs all of these on every push (`.github/workflows/ci.yml`), then starts the full stack in Docker with 2 workers and runs every scenario and a burst against it. The test approach and the scenarios that cover the core flow and out-of-path cases are in [docs/02-design.md](docs/02-design.md) §10. The test plan and results: [docs/test-summary.md](docs/test-summary.md).
 
 ## Deployment
 
@@ -153,7 +153,15 @@ Each assumption is labelled with its evidence in [docs/01-problem-framing.md](do
 
 ## Known limitations
 
-_TBD after Stage 4._
+- **Registry and bank checks are simulated** with format, check-digit and cross-field rules. There are no real GST or bank lookups.
+- **GST-registered merchants only.** Registration isn't universal (our research, source S4); a PAN-only path is a next step.
+- **Scanned PDFs aren't read yet.** They get low confidence and go to manual review (the vision model is P1).
+- **The name judge** can struggle with transliterations, initials, and trade versus legal names. That's why a human confirms every AI-assisted approval.
+- **Small evaluation set:** 31 labelled name pairs and 6 document scenarios, all synthetic. Good for catching regressions; too small for strong accuracy claims.
+- **Free hosting:** the services sleep when idle (the first load takes about a minute), the free database has time and size limits, and one API process also runs the queue worker. Separate workers are a configuration change.
+- **Free-tier AI rate limits:** Groq rate-limits under bursts; Gemini takes over. If both fail, the case goes to manual review, never to an automatic approval.
+- **Demo-grade login and messaging:** no password reset, MFA or login rate limiting; messages are delivered in the app, not by email.
+- **Document storage:** PDFs are kept in Postgres (simulated object storage). Production would use S3 behind the same two functions.
 
 ## AI design note
 
@@ -165,7 +173,7 @@ The full note is [docs/ai-design.md](docs/ai-design.md).
 | **What AI does** | Reads fields from documents, judges ambiguous name pairs, drafts merchant messages. **It never sets a status.** |
 | **Prompts and context** | Versioned prompt files in [`services/ai/app/prompts/`](services/ai/app/prompts/). Each task gets only the fields it needs; the extractor never sees the form values. |
 | **Guardrails** | Document text is treated as untrusted data. Hidden text is detected by code. Schema checks with 1 retry. Confidence thresholds (0.7 / 0.8). A code verifier checks drafted messages. A human confirms AI-assisted approvals and all rejections. |
-| **Evaluation** | Field accuracy, name-judgment false-match rate (target 0) and per-slice fairness, injection resistance: [`eval/`](eval/). _Results are added in Stage 4._ |
+| **Evaluation** | Field accuracy, name-judgment false-match rate (target 0) and per-slice fairness, injection resistance: [`eval/`](eval/). **Live results** ([`eval/results/latest.md`](eval/results/latest.md)): extraction **100%** of fields (target ≥ 95%, met); prompt injection changed **0** fields (met); name judgment made **3 false matches** (target 0, **not met**): the model was over-confident on pairs labelled "unsure" (initials, honorifics, prefixes). That's why every AI-assisted approval waits for a human, and raising the 0.8 threshold or adding examples to the prompt is the next step. Free-tier rate limits hit both models late in the run (10 of 49 calls failed); those cases go to manual review, never to approval. |
 | **Known failure modes** | Transliterated names, initials, trade vs legal names, similar-but-different businesses (see the note, §9) |
 
 ## How we used AI to build this
