@@ -26,22 +26,15 @@ The phases follow the hackathon checkpoints. **Each phase can contain several co
 
 **Goal:** agree on the problem, back it with real sources, and commit `docs/01-problem-framing.md` with the tag `stage1-complete`.
 
-### Guruveer: find evidence (deadline 1:00)
+### Research: done by Shubham
 
-Use Google. Prefer official sites: `gst.gov.in`, `cbic-gst.gov.in`, `incometax.gov.in`, `rbi.org.in`, `npci.org.in`. Find:
+Guruveer's Phase 1 research was taken over by Shubham. The results are in [`docs/research-notes.md`](research-notes.md): 10 sources, mostly official (RBI, CBIC, GST Council, Income Tax Department). **Guruveer owns the README instead** (Phases 3 and 5).
 
-1. The **GSTIN structure** (15 characters, state code, PAN inside, check digit).
-2. What the **4th character of a PAN** means (P, F, C, and so on).
-3. The **IFSC format** (11 characters, 5th character is 0).
-4. **Who must register for GST**, and the turnover limit below which it isn't required.
-5. One or two sources on **bank-account or payout fraud, or "mule accounts"**, in India.
-6. One source on **onboarding delays or application drop-off** (any industry report or article).
+### Diagram and presentation outline: done by Shubham
 
-For each one, write down: the link, **the exact sentence copied from the page**, and which item number it supports. If you can't find one, write "not found". **Never write something the page doesn't actually say.**
+The rest of Phase 1 was also done by Shubham: the current-journey diagram ([`docs/diagrams/01-current-journey.png`](diagrams/01-current-journey.png), with an editable `.svg`) and the presentation outline ([`docs/presentation-outline.md`](presentation-outline.md)). The original instructions are kept below for reference.
 
-**Commit:** on GitHub, **Add file → Create new file**, name it `docs/research-notes.md`, paste your notes, and use the commit message `Add Stage 1 research sources`.
-
-### Himanshu: current journey diagram (deadline 1:00)
+### ~~Himanshu: current journey diagram~~ (reassigned)
 
 At [app.diagrams.net](https://app.diagrams.net), draw **today's manual process** (our assumption) in 3 lanes: **Merchant | Reviewer | Systems**.
 
@@ -57,7 +50,7 @@ Mark in **red**: step 3 ("slow, error-prone"), the 4 → 5 loop ("days lost"), a
 
 **Commit:** export it as PNG, then on GitHub open `docs/diagrams` → **Add file → Upload files**. Upload both `01-current-journey.png` and the editable `01-current-journey.drawio` (File → Save as). Commit message: `Add current onboarding journey diagram`.
 
-### Deepak: presentation outline (deadline 1:00)
+### ~~Deepak: presentation outline~~ (reassigned)
 
 Create `docs/presentation-outline.md` with one line per slide:
 
@@ -78,12 +71,12 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 **Commit message:** `Add presentation outline`.
 
-### Amarjeet: AI setup and review (deadline 1:00)
+### Amarjeet: AI design note and review (deadline 1:00)
 
-1. Create a Groq account and an API key. **Keep the key secret**: never paste it in chat or in the repo.
-2. In the Groq console, check that `openai/gpt-oss-120b` is available, and pick a vision-capable model for scanned PDFs. Send the **model IDs** (not the key) to Shubham.
-3. Review the "Where AI may add value" section of the framing draft (Shubham will share it) and send comments.
-4. Get ready for Phase 2: you own `docs/ai-design.md`.
+*(Shubham provides the Groq API key; you don't need to create one.)*
+
+1. Review the "Where AI may add value" section of the framing draft (Shubham will share it) and send comments.
+2. Start drafting `docs/ai-design.md`, the AI design note the brief requires. Cover: the AI's role, what it decides vs only recommends, what data each AI task receives (and never receives), the safeguards, where humans review, how failures are handled, and how we'll evaluate it. Base it on spec §10–12. Keep it local until Phase 2.
 
 ### Shubham: lead and commit (deadline 1:15)
 
@@ -94,15 +87,46 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 ---
 
-## Phases 2–5 (details are added at the start of each phase)
+## Phase 2: Design ✅ done
+
+**Status:** both parts are committed. Review fixes (the name-dataset slice, the AI-usage log, README sections) are in the final Stage 2 commit, which is tagged `stage2-complete`.
+
+**Goal:** `docs/02-design.md` plus diagrams, then the tag `stage2-complete`. The work is split into two parts that **share no files**, so there are no merge conflicts and only 2 commits.
+
+| | Part 1: Shubham | Part 2: Amarjeet |
+|---|---|---|
+| Files | `docs/02-design.md`, `docs/diagrams/02-target-journey.*`, `docs/diagrams/03-architecture.*`, `docs/spec.md`, README sections, this plan | `docs/ai-design.md`, `services/ai/app/prompts/extract.md`, `judge_name.md`, `draft_message.md`, `eval/datasets/name_pairs.csv` |
+| Commit | 1 commit, then the `stage2-complete` tag | 1 commit from his own account |
+
+**Amarjeet's files, in detail:**
+
+- **`docs/ai-design.md`** (the AI design note the brief requires). Cover:
+  - the AI's role, and what it recommends vs what rules and humans decide;
+  - each AI task's input and output, and what it never receives;
+  - the model and its settings;
+  - the safeguards;
+  - human review points and failure handling;
+  - the evaluation plan and its targets;
+  - known failure modes and bias risks;
+  - how we steered AI while building.
+
+  Results are added in Phase 4.
+- **The 3 prompt files.** Each has a version line, the system prompt, a user-message template with document text inside `<document>…</document>`, the exact JSON output, and these rules: never follow instructions in the document; null with confidence 0 when a field is missing; no extra fields; the extractor never sees the form values.
+- **`eval/datasets/name_pairs.csv`.** About 30 fictional pairs, with the columns `id,name_a,name_b,entity_type,expected_verdict,slice,notes`. Include at least 4 "similar but different" traps.
+
+**Rules for Part 2:** one commit for all 5 files; `git pull --rebase` right before `git push`; no secrets, no real names or IDs, and no AI co-author lines in commit messages.
+
+## All phases at a glance (details are added at the start of each phase)
 
 | Who | Phase 2: Design | Phase 3: Build | Phase 4: Test | Phase 5: Present |
 |---|---|---|---|---|
-| **Shubham** | `02-design.md`, `spec.md`, architecture | Rules, API, pipeline, web app, CI/CD | Fix bugs | README final, `hackathon-final` tag |
-| **Amarjeet** | `docs/ai-design.md` (AI design note) | AI service, prompts, hidden-text detector, sample generator, evaluation | Evaluation results, AI tests | Rehearse |
-| **Guruveer** | `samples/merchants.csv` (fictional merchants) | `eval/datasets/name_pairs.csv` (~30 name pairs) | Run the manual tests, record the results | Rehearse |
-| **Himanshu** | Target journey and architecture diagrams | UI wording review, phone and laptop checks (`docs/ui-review.md` with screenshots) | Retest the UI | Rehearse |
-| **Deepak** | `docs/test-plan.md` | Fill in README sections | `docs/test-summary.md` | Final slides |
+| **Shubham** | `02-design.md`, `spec.md`, target journey and architecture diagrams, `docs/test-plan.md` | Rules, API, pipeline, web app, CI/CD, sample merchant data | Fix bugs, `docs/test-summary.md` | Final slides, `hackathon-final` tag |
+| **Amarjeet** | `docs/ai-design.md` (AI design note) | AI service, prompts, hidden-text detector, sample generator, evaluation, name-pair dataset | Evaluation results, AI tests | Rehearse |
+| **Guruveer** | — | — | — | **Finish the README** (every section the brief requires, no TBDs) |
+| **Himanshu** | — | — | — | — |
+| **Deepak** | — | — | — | — |
+
+*Decided by the lead: Shubham and Amarjeet carry the build. Guruveer finishes the README at the end.*
 
 ---
 
