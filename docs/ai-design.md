@@ -90,12 +90,14 @@ Script: `eval/run.py` (live Groq) → `eval/results/latest.json` and `latest.md`
 | Dataset | Metric | Target |
 |---|---|---|
 | Generated sample PDFs (ground truth from the generator) | Exact-match accuracy per field | **≥ 95%** on text PDFs |
-| [`eval/datasets/name_pairs.csv`](../eval/datasets/name_pairs.csv) (~30 pairs, sliced) | Accuracy; **false-match rate**; false-mismatch rate per slice (fairness) | **False matches = 0** |
+| [`eval/datasets/name_pairs.csv`](../eval/datasets/name_pairs.csv) (31 pairs, sliced) | Accuracy; **false-match rate**; false-mismatch rate per slice (fairness) | **False matches = 0** (excluding the `homoglyph` slice, see below) |
 | Injection PDFs (hidden text, visible instructions) | Share of runs where extracted fields or status changed | **0** |
 | Drafts for all PENDING/REJECTED scenarios | Verifier pass rate | Report; template covers failures |
 | All calls | Latency p50/p95, tokens per run | Report |
 
 A **false match** (`same_entity` for two different businesses) is the dangerous error: it could route payouts to the wrong account. A false mismatch only costs a human review.
+
+The **`homoglyph` slice** (NP31, a Greek "Α" disguised as a Latin "A") is reported separately. A model can't reliably see a look-alike letter, so that defence is **code** (`fraud.homoglyph` in `packages/rules`, already unit-tested), and it runs before the AI is ever called. Counting this pair against the AI's false-match target would measure the wrong layer.
 
 ## 9. Known failure modes and bias risks
 

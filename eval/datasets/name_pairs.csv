@@ -29,4 +29,4 @@ NP27,Balaji Medical Stores,Balaji Medical Agencies,partnership,different_entity,
 NP28,Om Sai Enterprises,Om Shiv Enterprises,partnership,different_entity,similar_but_different,Trap: one word differs
 NP29,Royal Furnishers Private Limited,Royal Furniture Private Limited,company,different_entity,similar_but_different,Trap: Furnishers vs Furniture
 NP30,Ravi Kumar Sharma,Ravi Kumar Verma,sole_proprietor,different_entity,similar_but_different,Trap: surname differs
-NP31,Αcme Traders,Acme Traders,partnership,different_entity,similar_but_different,Look-alike letter (Greek Alpha); code check should flag first
+NP31,Αcme Traders,Acme Traders,partnership,different_entity,homoglyph,Look-alike letter (Greek Alpha); caught by code (fraud.homoglyph) before the AI is called; reported as its own slice and not counted against the false-match target

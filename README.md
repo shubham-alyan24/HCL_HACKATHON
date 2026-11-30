@@ -85,7 +85,14 @@ CI runs all of these on every push (`.github/workflows/ci.yml`). Coverage of the
 
 ## Assumptions
 
-_TBD._ Every assumption here is also labelled in [docs/01-problem-framing.md](docs/01-problem-framing.md).
+Each assumption is labelled with its evidence in [docs/01-problem-framing.md](docs/01-problem-framing.md) and [docs/02-design.md](docs/02-design.md) §12.
+
+- **Sector:** Payvora is a fictional payments provider; its customers are small merchants, mostly sole proprietors.
+- **In scope:** GST-registered merchants only. Our research showed registration is only mandatory above a turnover threshold, so this is a scoping choice.
+- **Checks:** GSTIN, PAN and IFSC structure rules are researched from official sources. The GSTIN check-digit algorithm and "payouts must go to the merchant's own account" are assumptions.
+- **Simulated:** real GST registry and bank-account verification are simulated with format, check-digit and cross-field rules.
+- **Documents:** PDFs with selectable text in P0; scanned PDFs in P1.
+- **Messaging and login:** messages are delivered in the app, not by email. Login is demo-grade.
 
 ## Known limitations
 
@@ -93,7 +100,16 @@ _TBD after Stage 4._
 
 ## AI design note
 
-_TBD._ This will cover the model or service used, prompts and context, guardrails, evaluation results and known failure modes.
+The full note is [docs/ai-design.md](docs/ai-design.md).
+
+| Topic | Summary |
+|---|---|
+| **Model / service** | Groq, `openai/gpt-oss-120b`, temperature 0, JSON-schema output. A mock provider is used for tests and CI. |
+| **What AI does** | Reads fields from documents, judges ambiguous name pairs, drafts merchant messages. **It never sets a status.** |
+| **Prompts and context** | Versioned prompt files in [`services/ai/app/prompts/`](services/ai/app/prompts/). Each task gets only the fields it needs; the extractor never sees the form values. |
+| **Guardrails** | Document text is treated as untrusted data. Hidden text is detected by code. Schema checks with 1 retry. Confidence thresholds (0.7 / 0.8). A code verifier checks drafted messages. A human confirms AI-assisted approvals and all rejections. |
+| **Evaluation** | Field accuracy, name-judgment false-match rate (target 0) and per-slice fairness, injection resistance: [`eval/`](eval/). _Results are added in Stage 4._ |
+| **Known failure modes** | Transliterated names, initials, trade vs legal names, similar-but-different businesses (see the note, §9) |
 
 ## How we used AI to build this
 

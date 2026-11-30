@@ -87,7 +87,9 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 ---
 
-## Phase 2: Design
+## Phase 2: Design ✅ done
+
+**Status:** both parts are committed. Review fixes (the name-dataset slice, the AI-usage log, README sections) are in the final Stage 2 commit, which is tagged `stage2-complete`.
 
 **Goal:** `docs/02-design.md` plus diagrams, then the tag `stage2-complete`. The work is split into two parts that **share no files**, so there are no merge conflicts and only 2 commits.
 
