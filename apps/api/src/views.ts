@@ -92,11 +92,28 @@ export async function merchantRunView(db: Db, r: RunRow) {
     'SELECT id, doc_type, filename FROM documents WHERE run_id = $1 ORDER BY doc_type',
     [r.id],
   );
+  // Team decision (Amarjeet): merchants see each stage and every check that did not pass, with its reason.
+  // This relaxes spec §12: fraud-related reasons become visible too. Risk level and check ids stay hidden.
+  const steps = await db.query<{ stage: string; status: string; checks: Check[]; started_at: Date; finished_at: Date | null }>(
+    'SELECT stage, status, checks, started_at, finished_at FROM run_steps WHERE run_id = $1 ORDER BY seq',
+    [r.id],
+  );
   return {
     id: r.id,
     runNumber: r.run_number,
     state,
     headline: HEADLINES[state],
+    steps: steps.map((s) => ({
+      stage: s.stage,
+      status: s.status,
+      passed: s.checks.filter((c) => c.result === 'pass').length,
+      // The decision stage's reason names the risk level, so it stays reviewer-only.
+      problems: s.checks
+        .filter((c) => c.result !== 'pass' && s.stage !== 'decision')
+        .map((c) => ({ label: c.label, result: c.result, reason: c.reason, action: c.merchantAction ?? null })),
+      startedAt: s.started_at,
+      finishedAt: s.finished_at,
+    })),
     actionItems: showChecklist ? r.action_items : [],
     message: sent ? { subject: message!.subject_sent, body: message!.body_sent, sentAt: message!.sent_at } : null,
     canResubmit: state !== 'approved' && state !== 'checking' && state !== 'confirming',
