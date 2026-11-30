@@ -95,11 +95,12 @@ export function RoleHome() {
   const isMerchant = me.data?.role === 'merchant';
   const runs = useQuery({
     queryKey: ['applications'],
-    queryFn: () => api<{ runs: MerchantRunSummary[] }>('/api/applications'),
+    // Same key and shape as ApplicationsPage, which reads this cache.
+    queryFn: () => api<{ runs: MerchantRunSummary[] }>('/api/applications').then((r) => r.runs),
     enabled: isMerchant,
   });
   if (me.isPending || (isMerchant && runs.isPending)) return <Loading />;
   if (!me.data) return <Navigate to="/login" replace />;
-  if (isMerchant && runs.data?.runs.length === 0) return <Navigate to="/apply" replace />;
+  if (isMerchant && runs.data?.length === 0) return <Navigate to="/apply" replace />;
   return <Navigate to={homeFor(me.data.role)} replace />;
 }
