@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
+from app.prompts import load_prompt
 from app.config import Settings
 from app.providers.base import AIUnavailable
 from app.providers.gemini_provider import GeminiProvider
@@ -45,7 +46,7 @@ def test_valid_reply_uses_temperature_0_json_and_reports_gemini_model():
     assert "UNTRUSTED" in call["config"].system_instruction
     assert 0 < call["config"].http_options.timeout <= 20_000
     assert "<document>" in call["contents"]
-    assert (meta.model, meta.prompt_version, meta.input_tokens, meta.output_tokens) == ("gemini-3.5-flash-lite", 1, 50, 10)
+    assert (meta.model, meta.prompt_version, meta.input_tokens, meta.output_tokens) == ("gemini-3.5-flash-lite", load_prompt("judge_name").version, 50, 10)
 
 
 def test_invalid_json_then_valid_succeeds_after_one_retry():

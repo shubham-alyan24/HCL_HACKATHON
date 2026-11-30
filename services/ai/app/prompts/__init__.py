@@ -32,15 +32,30 @@ def _block_after(heading: str, text: str, name: str) -> str:
     return m.group(1)
 
 
+def _output_shapes(text: str, name: str) -> str:
+    """The ```json blocks under "## Output shape (exact)", each with its `label`: line if it has one.
+
+    Only the JSON goes to the model, not the notes for humans in that section. (Prompt v1 never sent
+    the shape at all, so live models guessed the nesting and failed the schema check: found in Stage 3.)
+    """
+    m = re.search(r"^## Output shape \(exact\)\s*\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    shapes = re.findall(r"(?:^`(\w+)`:\s*\n+)?```json\n(.*?)\n```", m.group(1), re.S | re.M) if m else []
+    if not shapes:
+        raise ValueError(f"{name}: missing 'Output shape (exact)' json block")
+    return "\n\n".join((f"For {label}:\n" if label else "") + block for label, block in shapes)
+
+
 @lru_cache
 def load_prompt(name: str) -> Prompt:
     text = (PROMPT_DIR / f"{name}.md").read_text(encoding="utf-8")
     m = re.match(r"version:\s*(\d+)", text)
     if not m:
         raise ValueError(f"{name}: first line must be 'version: N'")
+    system = _block_after("System prompt", text, name)
+    shape = _output_shapes(text, name)
     return Prompt(
         name=name,
         version=int(m.group(1)),
-        system=_block_after("System prompt", text, name),
+        system=f"{system}\n\nOutput shape (exact). Use exactly these keys, nested exactly like this:\n{shape}",
         user_template=_block_after("User message template", text, name),
     )
