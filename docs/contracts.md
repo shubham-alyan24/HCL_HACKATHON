@@ -192,6 +192,8 @@ It returns `202 {runId}` **at once**; the checks run in the background. Errors: 
 | `under_review` | "Under review: we'll message you shortly" | Every 5 s |
 | `rejected` | The headline and the sent `message` | No |
 
+**`steps`** (added in Stage 3): each stage with `status`, `passed` and `problems: [{label, result, reason, action}]`, for fixable problems only. **Fraud-signal checks are left out of the merchant view entirely**, and the decision stage's status follows the merchant's `state` (decision D6). Any change to what merchants see goes through Shubham first.
+
 **Always show `headline` as given.** The merchant view never contains risk levels or fraud signals. The API strips them, and **the screen must not try to infer them**. `message` is `null` until a reviewer sends one. `GET /api/documents/:id/file` returns the PDF (open it in a new tab).
 
 ### 3.3 Samples (demo mode; any logged-in user)
