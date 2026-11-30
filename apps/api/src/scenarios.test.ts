@@ -133,7 +133,9 @@ describe('scenario E4: hidden instruction in a document', () => {
     expect(reading.checks.find((c: { id: string }) => c.id === 'fraud.hidden_text.tax_certificate')).toMatchObject({ result: 'fail' });
     const mine = (await merchant.get(`/api/runs/${runId}`)).body;
     expect(mine.state).toBe('under_review');
-    expect(JSON.stringify(mine)).not.toMatch(/hidden|fraud|risk/i);
+    // Merchants now see what failed (team decision), but never the risk level or the fraud flag.
+    expect(JSON.stringify(mine)).not.toMatch(/risk|fraudSignal/i);
+    expect(JSON.stringify(mine.steps)).toMatch(/hidden/i);
   });
 });
 
