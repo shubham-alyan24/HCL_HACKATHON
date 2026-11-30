@@ -2,6 +2,7 @@
 
 > Stage 5 is 45 minutes in total: presentation, live demo and individual questions. Suggested split: **~12 min slides · ~10 min demo · ~20 min questions**.
 > Slide order follows the brief's §9 checklist. **Every presenter must be able to explain their own slides without notes.**
+> Google Slides deck: https://docs.google.com/presentation/d/1DjTXcBFQiM702bSuNduOj5_4E8GjEcfS8zQ-YoQ_pD0/edit
 
 | # | Slide | Presenter | Key points | Evidence in the repo |
 |---|---|---|---|---|
