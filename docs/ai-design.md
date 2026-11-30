@@ -47,9 +47,33 @@ Prompts are versioned files: [`services/ai/app/prompts/`](../services/ai/app/pro
 | Text model | `openai/gpt-oss-120b` (`GROQ_TEXT_MODEL`; confirm it is still listed at setup) |
 | Temperature | `0` |
 | Output | JSON only, validated against a Pydantic schema per task |
-| Timeout | 20 s per call (`AI_TIMEOUT_SECONDS`) |
+| Timeout | 20 s per task in total, including the retry and any fallback (`AI_TIMEOUT_SECONDS`) |
+| Fallback | Gemini `gemini-3.5-flash-lite` (`AI_FALLBACK_PROVIDER=gemini`, `GEMINI_TEXT_MODEL`); see §4a |
 | Mock mode | `AI_PROVIDER=mock` returns recorded responses. Tests, CI and offline demos need no key. |
 | Vision (P1) | A Groq vision model for scanned PDFs, chosen at setup (`GROQ_VISION_MODEL`) |
+
+## 4a. Fallback provider
+
+**Why.** Groq's free tier has tight rate limits. Without a fallback, a burst of applications would push every case into manual review. With `AI_FALLBACK_PROVIDER=gemini`, the AI service retries the same task on Google Gemini.
+
+**When it triggers.**
+
+| Primary failure | Falls back? |
+|---|---|
+| Rate limit (HTTP 429), at once, without waiting for `Retry-After` | Yes |
+| Server error (5xx) or connection error | Yes |
+| Invalid JSON twice | Yes |
+| Timeout | **No**: the 20-second budget is already spent, so the call returns `502 ai_unavailable` as before |
+
+The whole chain stays within `AI_TIMEOUT_SECONDS`. Gemini only gets the time Groq left unused, and the API gives up at 25 s anyway. If both fail, the service returns `502 ai_unavailable` and the case goes to manual review (scenario E5, unchanged). Each fallback is logged as one line with the reason only, never document text or names (`fallback: groq -> gemini (rate_limited)`).
+
+**Same safeguards.** Gemini uses the same versioned prompts, temperature 0, JSON output, the same Pydantic schemas with one retry, and the same minimum-data inputs. `meta.model` records which model answered. Whichever model answers only recommends: the rules still decide and humans still confirm.
+
+**Data.** Gemini receives synthetic data only, the same as Groq. Free tiers may keep inputs.
+
+**Configuration.** If the fallback key is missing, the service logs a warning and runs without the fallback; it does not crash. `AI_PROVIDER=gemini` also works on its own. `/health` reports the active fallback (or `null`) and never shows keys.
+
+**Evaluation.** In Stage 4, `eval/run.py` runs against both models (`AI_PROVIDER=groq` and `AI_PROVIDER=gemini`), so we can show the fallback is as accurate, especially the false-match rate on name pairs.
 
 ## 5. Safeguards
 
