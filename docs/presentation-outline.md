@@ -21,7 +21,8 @@
 
 ## Demo script (~10 min)
 
-**Before going live:** call `/health` on both services 5 minutes early to wake them, log in as reviewer and as merchant in two browser windows, and keep **mock mode ready as a fallback**.
+
+**Before going live:** call `/health`  on  both  the services 5 minutes early to wake them, log in as reviewer and as merchant in two browser windows, and keep **mock mode ready as a fallback**.
 
 1. **Happy path (H):** submit "Sharma Electricals" → watch the 8 stages → **APPROVED, LOW risk, activated straight away**. *Point out: no AI was needed, so there's no human step.*
 2. **Spelling variant (E1):** "Sri Lakshmi Enterprises" vs "SHRI LAXMI ENTERPRISES" → AI says *same business* → APPROVED **but needs confirmation**. As reviewer, show the AI's reasoning, then **Confirm**. *Point out: AI is never the only reason for an approval.*
