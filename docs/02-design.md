@@ -69,6 +69,19 @@ Every part except the database keeps no state of its own, so each one scales by 
 
 **Measured** (laptop, mock AI, Postgres 17 in Docker): 30 merchants submitting at the same moment were all accepted in 119 ms, because the API only queues work. All 30 were decided in 1.1 s by 3 worker processes, which split the jobs 12 / 10 / 8. No job ran twice. Script: `apps/api/scripts/burst.ts`.
 
+**Future production architecture (not built yet):** where this design goes as traffic grows. Every box is an extension of what runs today, not a rewrite.
+
+![Future scaling architecture](diagrams/04-future-scaling.png)
+
+| Future part | What exists today | What would change |
+|---|---|---|
+| Load balancer + API instances 1..3 | One API service; it already keeps no state | Run more copies behind the host's load balancer, with a shared `JWT_SECRET` |
+| Durable job queue + workers 1..N | The Postgres `jobs` table and `npm run worker` | `RUN_WORKER=false` on the API, plus N worker services |
+| Read replicas | One Postgres | Send the reviewer queue and stats reads to a replica |
+| Redis | Not used (D13) | Added only when needed: caching and login rate limiting across API copies |
+| Object storage | PDFs in Postgres, keyed by SHA-256 | S3/GCS behind the same two functions in `src/storage.ts` |
+| AI service load balancer + instances | One AI service; it keeps no state | More copies; providers stay Groq with Gemini as fallback |
+
 **Failure handling:** an unexpected error is retried after 10 s and then 40 s. After the third failure the run is marked `error` and goes to a reviewer. If a worker dies mid-job, the job is put back in the queue after 10 minutes. AI outages are never retried: they become warnings and manual review straight away (E5), so a merchant is never left waiting on a broken model.
 
 ## 5. Technology choices

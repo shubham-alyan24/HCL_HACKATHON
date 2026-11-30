@@ -92,7 +92,7 @@ npm run worker -w @onboard/api                      # terminals 2, 3, 4: one wor
 BURST_COUNT=30 DATABASE_URL=postgres://onboard:onboard-local-dev@localhost:5433/onboardcheck npm run burst -w @onboard/api
 ```
 
-Measured on a laptop with the mock AI: 30 simultaneous applications were accepted in 119 ms and all decided in 1.1 s, with the 3 workers sharing the jobs 12 / 10 / 8 and no job run twice. How each part scales: [docs/02-design.md](docs/02-design.md) §4.
+Measured on a laptop with the mock AI: 30 simultaneous applications were accepted in 119 ms and all decided in 1.1 s, with the 3 workers sharing the jobs 12 / 10 / 8 and no job run twice. How each part scales: [docs/02-design.md](docs/02-design.md) §4. Where it goes next as traffic grows (load-balanced API copies, N workers, read replicas, Redis for caching and rate limits, object storage, several AI service copies): [future scaling architecture](docs/diagrams/04-future-scaling.png). That diagram is a plan, not built yet.
 
 **Everything in containers:** `docker compose --profile full up --build --scale worker=3`. CI builds this stack on every push, runs it with 2 workers, and plays every scenario plus a 20-application burst against it (the `stack` job). On Windows, prefix the build with `BUILDX_BAKE_ENTITLEMENTS_FS=0`: Docker's newer build engine mishandles Windows paths to Dockerfiles.
 
