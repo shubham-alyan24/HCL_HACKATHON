@@ -116,6 +116,25 @@ For each slide, add **who presents it** (everyone presents their own part). Then
 
 **Rules for Part 2:** one commit for all 5 files; `git pull --rebase` right before `git push`; no secrets, no real names or IDs, and no AI co-author lines in commit messages.
 
+## Phase 3: Build (now)
+
+**Goal:** a working version end to end, built in two parallel parts that share no files and are joined by [`docs/contracts.md`](contracts.md).
+
+| | Part 1: Shubham | Part 2: Amarjeet |
+|---|---|---|
+| Builds | Database, login and roles, the 8-stage pipeline, review and admin routes, the merchant and reviewer screens, message verifier and template, API tests | AI service (`/extract`, `/judge/name-match`, `/draft-message`), hidden-text detector, Groq + mock providers, sample PDF generator and `scenarios.json`, pytest tests, then `eval/run.py` |
+| Owns | `apps/**`, `packages/**`, `.github/**`, README, `docs/*` | `services/ai/**`, `samples/**`, `eval/**`, `docs/ai-design.md` |
+| Commits | Several small commits, rebased (no merge commits) | Several small commits, rebased |
+
+**Milestone order** (each one is a commit):
+
+1. **Amarjeet:** the AI service working in mock mode, with the sample PDFs and `scenarios.json`. *Shubham's pipeline needs this to run the scenarios end to end.*
+2. **Shubham:** the database, login and pipeline, running every scenario against the mock AI.
+3. **Both:** live Groq. Shubham puts the key in his local `.env`; the key is **never committed**.
+4. **Shubham:** the screens. **Amarjeet:** the evaluation script and its first results.
+
+**Rules:** always `git pull --rebase` before `git push`; never edit the other person's paths; a change to `docs/contracts.md` needs both people to agree.
+
 ## All phases at a glance (details are added at the start of each phase)
 
 | Who | Phase 2: Design | Phase 3: Build | Phase 4: Test | Phase 5: Present |
