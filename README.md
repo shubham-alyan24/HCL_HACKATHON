@@ -33,23 +33,34 @@ _TBD after Stage 2._ Design: [docs/02-design.md](docs/02-design.md).
 
 | Layer | Choice | Why |
 |---|---|---|
-| User interface | _TBD_ | |
-| Service / API | _TBD_ | |
-| Data store | _TBD_ | |
-| AI component | _TBD_ | |
-| Tests | _TBD_ | |
-| Delivery | GitHub Actions (CI + deploy) | |
+| User interface | React + TypeScript + Vite, Tailwind CSS | Fast to build, works on phones and laptops |
+| Service / API | Node.js + Express (TypeScript) | Runs the processing pipeline and holds all decision logic |
+| Business rules | `packages/rules`: pure TypeScript functions | Deterministic, unit-tested; shared by the API and the browser |
+| Data store | SQLite through Drizzle ORM | No setup needed for a prototype; _added in the build stage_ |
+| AI component | Python FastAPI service calling Groq (with a mock mode) | Isolated: no database access, holds the only AI key |
+| Tests | Vitest, Supertest, pytest | |
+| Delivery | GitHub Actions (CI on every push) | |
 
 ## Setup and run
 
-_TBD when the first working slice is ready._
+Requires Node.js 22+, Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
-1. Copy `.env.example` to `.env`. The app runs with `AI_PROVIDER=mock`, so no key is needed.
-2. _Install and run commands go here._
+```bash
+cp .env.example .env                      # AI_PROVIDER=mock works with no API key
+npm install                               # installs web, API and rules packages
+npm run dev                               # API on :4000 + web app on :5173
+cd services/ai && uv sync && uv run uvicorn app.main:app --reload --port 8000
+```
 
 ## Tests
 
-_TBD._ This section will give the command that runs all tests, list which tests cover the core flow and which cover out-of-path cases, and link the latest results.
+```bash
+npm test                                  # rules + API (Vitest)
+npm run lint && npm run typecheck
+cd services/ai && uv run pytest           # AI service (mock provider, no key needed)
+```
+
+CI runs all of these on every push (`.github/workflows/ci.yml`). Coverage of the core flow and out-of-path cases is listed in `docs/test-plan.md` _(Stage 2)_.
 
 ## Implemented vs simulated
 
