@@ -608,7 +608,7 @@ export function checkGstinPanMatch(gstin: string, pan: string): Check {
   - **`node` job:** `npm ci`, lint, typecheck, Vitest, build the web app.
   - **`python` job:** `uv sync`, pytest.
   - Runs with `AI_PROVIDER=mock`, so **no secrets are needed in CI**.
-- **`deploy.yml`** (P1) runs on push to `main` once CI passes. It triggers Render deploy hooks (`RENDER_DEPLOY_HOOK_API`, `RENDER_DEPLOY_HOOK_AI` in GitHub Secrets).
+- **`deploy.yml`** runs when CI finishes on `main`, and only if it passed. It calls the Render deploy hooks (`RENDER_DEPLOY_HOOK_AI`, then `RENDER_DEPLOY_HOOK_API`, both GitHub Secrets) with `&ref=<commit>`, so Render deploys exactly the commit CI tested. The services are defined in `render.yaml` (Blueprint).
   - **Two Render services plus a managed Postgres:** the API (serves the built web app and runs the built-in queue worker, `RUN_WORKER=true`), and the AI service. Separate workers are a configuration change, not a code change.
   - Data survives redeploys because it lives in Postgres, not on the service's disk.
   - Free services sleep, so call `/health` on both before presenting.

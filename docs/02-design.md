@@ -83,7 +83,7 @@ Every part except the database keeps no state of its own, so each one scales by 
 | AI service | Python, FastAPI, Pydantic, PyMuPDF | Best PDF tooling; Pydantic enforces the output schema | AI calls inside Express (mixes the key and untrusted input into the core service) |
 | Model | Groq, `openai/gpt-oss-120b`; Gemini `gemini-3.5-flash-lite` as fallback | Fast, supports structured JSON output, free tier. The fallback keeps a burst of applications out of manual review when Groq rate-limits (see D14). | A fine-tuned model (no time or data) |
 | Tests | Vitest, Supertest, pytest | Already running in CI | — |
-| Delivery | GitHub Actions; Render (P1) | CI on every push with no secrets | — |
+| Delivery | GitHub Actions; Render, defined in `render.yaml` | CI on every push with no secrets; a deploy only after CI passes (see D15) | Render auto-deploy on every push (could ship a red build) |
 
 ## 6. Data model
 
@@ -195,6 +195,7 @@ A merchant asking for another merchant's run gets **404**, so the API doesn't re
 | D12 | *(Stage 3)* The message verifier runs in the API (`packages/rules`), not in the AI service | One place for all safety rules, already unit-tested. It works even when the AI is switched off, because the template fallback lives next to it. |
 | D13 | *(Stage 3)* PostgreSQL for data, files and the **job queue**; workers run the pipeline. **Redis is not used.** | We were asked to make the system scalable. SQLite is one file on one machine, the pipeline ran inside the API, and PDFs were on local disk: none of that works with a second server. Postgres fixes all three. A queue table with `SKIP LOCKED` gives the same guarantees as a Redis queue for our volume, with one less service to run, secure and pay for. And because a job is written in the same transaction as its run, a crash can't lose an application. Redis would be added later for caching or rate limiting if traffic needed it. |
 | D14 | *(Stage 3)* Gemini answers when Groq fails fast (rate limit, server error, bad JSON twice), but **not** after a Groq timeout | The free Groq tier rate-limits under load. Without a fallback, a burst of applications would all go to manual review. A timeout has already used the time budget, so it goes to manual review as before. Both models use the same prompts and schema checks, and the rules still decide. |
+| D15 | *(Stage 3)* Deploy with a Render Blueprint, triggered by GitHub Actions **only after CI passes**, deploying the exact commit CI tested. The API serves the built web app. | Nothing reaches the demo without passing lint, tests, and the full Docker stack with 2 workers. One address for the site and the API means the httpOnly session cookie needs no CORS. Secrets are typed into Render or generated there, never committed. Free plans have no background workers, so the API runs the queue worker in-process. Moving to separate workers is a configuration change. |
 
 ## 12. Assumptions this design depends on
 
